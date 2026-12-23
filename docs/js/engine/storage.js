@@ -20,9 +20,13 @@ export function defaultState() {
       speechRate: 0.85,
       voiceURI: '',
       dailyGoalReviews: 15,
+      freeExplore: false,
     },
     progress: {
       completedLessons: [],
+      stage0Steps: [], // ['tones', 'initials', 'finals', 'pairs', 'contrast']
+      tonesSpokenOk: [], // [1, 2, 3, 4]
+      lessonChecks: {}, // { [lessonId]: { buildersPassed: number[], spokenLines: number[], fallbackQuizPassed: boolean } }
       pinyinDrillsDone: 0,
       toneQuizBest: 0,
       toneQuizCount: 0,

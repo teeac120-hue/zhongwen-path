@@ -13,15 +13,16 @@ export function renderDashboardView(container, app) {
 
   // Recommend next lesson
   const nextLesson = ALL_LESSONS.find((l) => !completedLessons.includes(l.id)) || ALL_LESSONS[0];
-  const isAbsoluteStart = completedLessons.length === 0 && state.progress.pinyinDrillsDone < 1;
+  const stage0Done = (state.progress.stage0Steps || []).length;
+  const isAbsoluteStart = completedLessons.length === 0 && stage0Done < 5;
 
   // Communication readiness %
-  const pinyinScore = Math.min(20, (state.progress.toneQuizBest || 0) * 0.2);
+  const pinyinScore = Math.min(20, Math.max((state.progress.toneQuizBest || 0) * 0.2, stage0Done * 4));
   const lessonScore = (completedLessons.length / ALL_LESSONS.length) * 55;
   const srsScore = Math.min(25, (masteredCount / 80) * 25);
   const readinessPct = Math.min(100, Math.round(pinyinScore + lessonScore + srsScore));
 
-  const step1Done = today.pinyin > 0 || state.progress.toneQuizBest >= 80;
+  const step1Done = today.pinyin > 0 || stage0Done >= 5;
   const step2Done = totalSrs > 0 && dueCards.length === 0 && today.reviews > 0;
   const step3Done = today.lessons > 0;
   const step4Done = today.speaking > 0;

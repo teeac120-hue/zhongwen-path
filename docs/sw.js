@@ -1,5 +1,5 @@
 // Lightweight Network-First Service Worker for PWA & Offline Study Support
-const CACHE_NAME = 'zhongwen-path-v1';
+const CACHE_NAME = 'zhongwen-path-v2';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const CORE_ASSETS = [
   './js/engine/storage.js',
   './js/engine/speech.js',
   './js/engine/toneAudio.js',
+  './js/engine/pitchDetector.js',
   './js/data/pinyinData.js',
   './js/data/hanziRadicals.js',
   './js/data/curriculumDaily.js',

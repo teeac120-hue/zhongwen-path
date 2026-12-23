@@ -121,6 +121,44 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   filter: blur(0);
 }
 
+/* Stage 0 Guided Stepper & Active Speaking Dock */
+.stage-progress-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow);
+}
+
+.speaking-dock {
+  background: linear-gradient(180deg, #FFFDF9 0%, #FBF5EC 100%);
+  border: 2px solid #E7D5BE;
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow);
+}
+
+.pinyin-tile.active-tile {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: 0 0 0 2px rgba(200, 62, 43, 0.16);
+}
+
+.next-step-banner {
+  margin-top: 26px;
+  background: var(--jade-soft);
+  border: 1px solid #B7E1CE;
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
 /* Tone color classes */
 .tone-1 { color: var(--tone-1); font-weight: 600; }
 .tone-2 { color: var(--tone-2); font-weight: 600; }

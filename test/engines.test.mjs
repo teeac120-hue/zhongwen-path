@@ -27,6 +27,7 @@ import {
 } from '../docs/js/data/pinyinData.js';
 
 import { HANZI_RADICALS } from '../docs/js/data/hanziRadicals.js';
+import { evaluateToneContour } from '../docs/js/engine/pitchDetector.js';
 
 test('SM-2 SRS scheduling handles Again, Hard, Good, Easy properly', () => {
   const t0 = 1_700_000_000_000;
@@ -122,4 +123,27 @@ test('Pinyin reference data and Hanzi radicals are complete', () => {
   assert.equal(TONE_PAIRS.length, 20);
   assert.ok(CONTRAST_DRILLS.length >= 8);
   assert.equal(HANZI_RADICALS.length, 20);
+});
+
+test('Pitch contour evaluator recognizes all 4 Mandarin tone shapes accurately', () => {
+  // Tone 1: flat ~240 Hz
+  const t1 = evaluateToneContour([240, 242, 239, 241, 240, 238, 241, 240], 1);
+  assert.equal(t1.ok, true);
+  assert.ok(t1.svgPath.startsWith('M '));
+
+  // Tone 2: rising 180 -> 260 Hz
+  const t2 = evaluateToneContour([180, 185, 195, 210, 225, 240, 255, 265], 2);
+  assert.equal(t2.ok, true);
+
+  // Tone 3: dipping 210 -> 150 -> 195 Hz
+  const t3 = evaluateToneContour([210, 190, 165, 150, 155, 175, 190, 200], 3);
+  assert.equal(t3.ok, true);
+
+  // Tone 4: falling 270 -> 160 Hz
+  const t4 = evaluateToneContour([270, 255, 235, 215, 195, 180, 168, 158], 4);
+  assert.equal(t4.ok, true);
+
+  // Mismatch: rising spoken when Tone 4 expected -> fails with helpful feedback
+  const wrong = evaluateToneContour([180, 190, 210, 230, 250, 270], 4);
+  assert.equal(wrong.ok, false);
 });
