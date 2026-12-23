@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中文之路 · ZhongWen Path — เรียนภาษาจีนด้วยตัวเองอย่างถูกหลัก</title>
+  <meta name="theme-color" content="#C83E2B" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="中文之路" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="เมนูหลัก">
+      <div class="brand">
+        <div class="brand-seal">中</div>
+        <div>
+          <div class="brand-title">中文之路</div>
+          <div class="brand-sub">เรียนจีนด้วยตัวเอง 0→สื่อสารได้</div>
+        </div>
+        <button class="icon-btn mobile-close-btn" id="mobile-close-btn" aria-label="ปิดเมนู">✕</button>
+      </div>
+
+      <nav class="nav-list" id="main-nav">
+        <button class="nav-item active" data-route="dashboard">
+          <span class="nav-icon">🏠</span>
+          <span>หน้าหลัก & แผนวันนี้</span>
+        </button>
+        <button class="nav-item" data-route="pinyin">
+          <span class="nav-icon">🎵</span>
+          <span>ด่าน 0: พินอิน & วรรณยุกต์</span>
+        </button>
+        <button class="nav-item" data-route="curriculum">
+          <span class="nav-icon">💬</span>
+          <span>บทเรียน 4 หมวด (20 บท)</span>
+        </button>
+        <button class="nav-item" data-route="srs">
+          <span class="nav-icon">🧠</span>
+          <span>ทบทวนจำระยะยาว (SRS)</span>
+          <span class="nav-badge" id="nav-srs-badge" hidden>0</span>
+        </button>
+        <button class="nav-item" data-route="hanzi">
+          <span class="nav-icon">⌨️</span>
+          <span>ตัวอักษร & ฝึกพิมพ์แชท</span>
+        </button>
+        <button class="nav-item" data-route="guide">
+          <span class="nav-icon">🗺️</span>
+          <span>แผน 90 วัน & ตั้งค่า</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="settings-card">
+          <div class="settings-title">ตัวช่วยการเรียน</div>
+          <label class="toggle-row">
+            <span>แสดงพินอิน (Pinyin)</span>
+            <input type="checkbox" id="toggle-pinyin" checked />
+          </label>
+          <label class="toggle-row">
+            <span>คำอ่านเทียบไทย</span>
+            <input type="checkbox" id="toggle-thai" checked />
+          </label>
+          <label class="toggle-row">
+            <span>สีแยกวรรณยุกต์</span>
+            <input type="checkbox" id="toggle-tone-colors" checked />
+          </label>
+          <div class="tone-legend" id="tone-legend" title="ความหมายสีวรรณยุกต์">
+            <span class="tone-1">1ˉ</span>
+            <span class="tone-2">2ˊ</span>
+            <span class="tone-3">3ˇ</span>
+            <span class="tone-4">4ˋ</span>
+            <span class="tone-0">เบา</span>
+          </div>
+          <div class="speed-row">
+            <span>ความเร็วเสียง</span>
+            <select id="select-speed" aria-label="ความเร็วเสียงพูด">
+              <option value="0.65">0.65x ช้ามาก</option>
+              <option value="0.85" selected>0.85x พอดี</option>
+              <option value="1.0">1.0x ปกติ</option>
+            </select>
+          </div>
+          <div class="voice-status" id="voice-status">กำลังตรวจหาเสียงภาษาจีน...</div>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="mobile-header">
+        <button class="icon-btn" id="mobile-menu-btn" aria-label="เปิดเมนู">☰</button>
+        <div class="mobile-title" id="mobile-page-title">中文之路 · เรียนจีนด้วยตัวเอง</div>
+        <button class="btn btn-soft btn-sm" id="mobile-srs-quick" hidden>🧠 <span id="mobile-srs-count">0</span></button>
+      </header>
+      <div class="content-wrap" id="app-content"></div>
+    </main>
+  </div>
+
+  <div class="toast-container" id="toast-container" role="status" aria-live="polite"></div>
+  <script type="module" src="./js/app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  createCardState,
+  reviewCard,
+  getDueCards,
+  normalizePinyin,
+  detectSyllableTone,
+  splitPinyinSyllables,
+  formatTonePinyinHTML,
+  scoreChineseSpeech,
+} from '../docs/js/engine/srs.js';
+
+import {
+  TRACKS,
+  ALL_LESSONS,
+  STUDY_ITEM_MAP,
+  getLessonItemIds,
+} from '../docs/js/data/curriculumIndex.js';
+
+import {
+  PINYIN_INITIAL_GROUPS,
+  MANDARIN_TONES,
+  TONE_PAIRS,
+  CONTRAST_DRILLS,
+} from '../docs/js/data/pinyinData.js';
+
+import { HANZI_RADICALS } from '../docs/js/data/hanziRadicals.js';
+
+test('SM-2 SRS scheduling handles Again, Hard, Good, Easy properly', () => {
+  const t0 = 1_700_000_000_000;
+  let card = createCardState('d1-v1', t0);
+  assert.equal(card.repetitions, 0);
+
+  // First Good review -> 1 day
+  card = reviewCard(card, 3, t0);
+  assert.equal(card.repetitions, 1);
+  assert.equal(card.interval, 1);
+
+  // Second Good review -> 6 days
+  card = reviewCard(card, 3, t0);
+  assert.equal(card.repetitions, 2);
+  assert.equal(card.interval, 6);
+
+  // Again resets repetitions and increments lapses
+  card = reviewCard(card, 1, t0);
+  assert.equal(card.repetitions, 0);
+  assert.equal(card.interval, 0);
+  assert.equal(card.lapses, 1);
+
+  // Due card ordering
+  const cardsMap = {
+    later: { ...createCardState('later', t0), dueAt: t0 + 10_000 },
+    overdue: { ...createCardState('overdue', t0), dueAt: t0 - 5_000 },
+  };
+  const due = getDueCards(cardsMap, t0);
+  assert.deepEqual(due.map((c) => c.id), ['overdue']);
+});
+
+test('Pinyin utilities normalize tones, detect tones, and score Chinese speech', () => {
+  assert.equal(normalizePinyin('Nǐ hǎo!'), 'nihao');
+  assert.equal(normalizePinyin('lǚyóu'), 'lvyou');
+  assert.equal(detectSyllableTone('mā'), 1);
+  assert.equal(detectSyllableTone('má'), 2);
+  assert.equal(detectSyllableTone('mǎ'), 3);
+  assert.equal(detectSyllableTone('mà'), 4);
+  assert.equal(detectSyllableTone('ma'), 0);
+
+  const html = formatTonePinyinHTML('zhōngguó', true);
+  assert.equal(html, '<span class="tone-1">zhōng</span><span class="tone-2">guó</span>');
+  assert.deepEqual(splitPinyinSyllables('Tàiguórén'), ['Tài', 'guó', 'rén']);
+  assert.deepEqual(splitPinyinSyllables('xièxie'), ['xiè', 'xie']);
+  assert.deepEqual(splitPinyinSyllables('nǎr'), ['nǎr']);
+  assert.deepEqual(splitPinyinSyllables('lǚyóu'), ['lǚ', 'yóu']);
+
+  assert.equal(scoreChineseSpeech('你好！我叫小明。', '你好我叫小明'), 100);
+  assert.ok(scoreChineseSpeech('我要一碗牛肉面', '我要牛肉面') >= 75);
+  assert.equal(scoreChineseSpeech('谢谢', '再见'), 0);
+});
+
+test('Curriculum contains 20 valid lessons across 4 tracks with intact builders and unique IDs', () => {
+  assert.equal(TRACKS.length, 4);
+  assert.equal(ALL_LESSONS.length, 20);
+
+  const seenLessonIds = new Set();
+  const seenVocabIds = new Set();
+
+  for (const lesson of ALL_LESSONS) {
+    assert.ok(!seenLessonIds.has(lesson.id), `Duplicate lesson id: ${lesson.id}`);
+    seenLessonIds.add(lesson.id);
+
+    assert.ok(lesson.vocab.length >= 8, `Lesson ${lesson.id} should have >= 8 vocab items`);
+    assert.ok(lesson.dialogue.length >= 5, `Lesson ${lesson.id} should have >= 5 dialogue lines`);
+    assert.ok(lesson.grammar.length >= 2, `Lesson ${lesson.id} should have >= 2 grammar points`);
+    assert.ok(lesson.builders.length >= 3, `Lesson ${lesson.id} should have >= 3 sentence builders`);
+
+    for (const v of lesson.vocab) {
+      assert.ok(!seenVocabIds.has(v.id), `Duplicate vocab id: ${v.id}`);
+      seenVocabIds.add(v.id);
+      assert.ok(v.hanzi && v.pinyin && v.meaning);
+    }
+
+    for (const b of lesson.builders) {
+      assert.equal(
+        b.tokens.join(''),
+        b.answer,
+        `Builder mismatch in ${lesson.id}: "${b.tokens.join('')}" !== "${b.answer}"`
+      );
+    }
+
+    for (const id of getLessonItemIds(lesson)) {
+      assert.ok(STUDY_ITEM_MAP.has(id), `Missing study item in map: ${id}`);
+    }
+  }
+});
+
+test('Pinyin reference data and Hanzi radicals are complete', () => {
+  const totalInitials = PINYIN_INITIAL_GROUPS.reduce((sum, g) => sum + g.items.length, 0);
+  assert.equal(totalInitials, 23);
+  assert.equal(MANDARIN_TONES.length, 5);
+  assert.equal(TONE_PAIRS.length, 20);
+  assert.ok(CONTRAST_DRILLS.length >= 8);
+  assert.equal(HANZI_RADICALS.length, 20);
+});

@@ -1,0 +1,19 @@
+{
+  "name": "中文之路 · ZhongWen Path — เรียนภาษาจีนด้วยตัวเอง",
+  "short_name": "中文之路",
+  "description": "โปรแกรมเรียนภาษาจีนด้วยตัวเองอย่างถูกหลัก 0 → สื่อสารได้จริง (พินอิน, 20 บทสนทนา 4 หมวด, SRS, ฝึกพูด)",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF8F5",
+  "theme_color": "#C83E2B",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
