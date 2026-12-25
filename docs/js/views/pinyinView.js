@@ -1,4 +1,5 @@
-// Stage 0: Speak-First Guided Pinyin & Tone Mastery Lab with Checkpoint Gates
+// Stage 0: Speak-First Guided Pinyin & Tone Mastery Lab
+// Compact mobile-first above-the-fold layout, truly LIVE pitch line drawing, persisted contrastPassedIds, honest streak
 import {
   PINYIN_INITIAL_GROUPS,
   PINYIN_FINALS,
@@ -15,19 +16,18 @@ import { recordActivity, saveState } from '../engine/storage.js';
 
 const STAGE0_ORDER = ['tones', 'initials', 'finals', 'pairs', 'contrast'];
 const STEP_META = {
-  tones: { num: 1, label: '1. วรรณยุกต์ 4 เสียง', next: 'initials', nextTitle: 'ขั้นที่ 2: พยัญชนะ 23 เสียง' },
-  initials: { num: 2, label: '2. พยัญชนะ 23 เสียง', next: 'finals', nextTitle: 'ขั้นที่ 3: สระเดี่ยว & ประสม' },
-  finals: { num: 3, label: '3. สระเดี่ยว & ประสม', next: 'pairs', nextTitle: 'ขั้นที่ 4: คู่เสียงวรรณยุกต์' },
-  pairs: { num: 4, label: '4. คู่เสียงวรรณยุกต์', next: 'contrast', nextTitle: 'ขั้นที่ 5: แยกเสียงสับสน' },
-  contrast: { num: 5, label: '5. แยกเสียงสับสน', next: null, nextTitle: 'บทที่ 1: ทักทาย แนะนำตัว' },
+  tones: { num: 1, label: '1. วรรณยุกต์', next: 'initials', nextTitle: 'ขั้นที่ 2: พยัญชนะ 23 เสียง' },
+  initials: { num: 2, label: '2. พยัญชนะ', next: 'finals', nextTitle: 'ขั้นที่ 3: สระเดี่ยว & ประสม' },
+  finals: { num: 3, label: '3. สระ', next: 'pairs', nextTitle: 'ขั้นที่ 4: คู่เสียงวรรณยุกต์' },
+  pairs: { num: 4, label: '4. คู่เสียง', next: 'contrast', nextTitle: 'ขั้นที่ 5: แยกเสียงสับสน' },
+  contrast: { num: 5, label: '5. แยกเสียง', next: null, nextTitle: 'บทที่ 1: ทักทาย แนะนำตัว' },
 };
 
 let activeTab = 'tones';
-let toneChecks = {}; // { [tone]: { ok, svgPath, feedback, audioUrl } }
+let toneChecks = {};
 let activePitchTone = null;
 let pitchProgress = 0;
 
-// Active Speaking Dock state for Initials & Finals
 let selectedInitial = PINYIN_INITIAL_GROUPS[0].items[0];
 let selectedFinal = PINYIN_FINALS[0].items[0];
 let dockListening = false;
@@ -35,16 +35,14 @@ let dockRecording = false;
 let dockResult = null;
 let dockAudioUrl = null;
 
-// Checkpoint quizzes per step
-let stepQuiz = null; // { stepId, title, questions, index, score, answered, finished, passScore }
-
-// Step 4 Tone Pairs: listening quiz OR speaking quiz
-let pairMode = 'table'; // 'table' | 'listenQuiz' | 'speakQuiz'
+let stepQuiz = null;
+let pairMode = 'table';
 let speakPairState = null;
+let contrastTest = null;
 
-// Step 5 Contrast active card test
-let contrastTest = null; // { id, mode: 'listen'|'speak', target: 'a'|'b', result, listening, spoken, score }
-let contrastPassedIds = new Set();
+export function setPinyinTab(tab) {
+  if (STAGE0_ORDER.includes(tab)) activeTab = tab;
+}
 
 function isStepDone(app, stepId) {
   return (app.state.progress.stage0Steps || []).includes(stepId);
@@ -57,11 +55,18 @@ function isStepUnlocked(app, stepId) {
   return isStepDone(app, STAGE0_ORDER[idx - 1]);
 }
 
+function getPersistedContrastIds(app) {
+  if (!Array.isArray(app.state.progress.contrastPassedIds)) {
+    app.state.progress.contrastPassedIds = [];
+  }
+  return app.state.progress.contrastPassedIds;
+}
+
 function markStepDone(app, stepId, toastMsg = '') {
   if (!app.state.progress.stage0Steps) app.state.progress.stage0Steps = [];
   if (!app.state.progress.stage0Steps.includes(stepId)) {
     app.state.progress.stage0Steps.push(stepId);
-    recordActivity(app.state, 'pinyin', 1);
+    recordActivity(app.state, 'pinyin', 1, { countsForStreak: true });
     saveState(app.state);
     if (toastMsg) app.toast(toastMsg);
   }
@@ -74,6 +79,7 @@ function switchTab(tab, container, app) {
   dockResult = null;
   stepQuiz = null;
   activeTab = tab;
+  app.setHashSilently(`pinyin/${tab}`);
   renderPinyinView(container, app);
   window.scrollTo(0, 0);
 }
@@ -83,38 +89,26 @@ export function renderPinyinView(container, app) {
   const doneCount = STAGE0_ORDER.filter((s) => doneSteps.includes(s)).length;
   const pct = Math.round((doneCount / STAGE0_ORDER.length) * 100);
 
-  // If current tab is somehow locked (e.g., after reset), snap to first unlocked incomplete step
   if (!isStepUnlocked(app, activeTab)) {
     activeTab = STAGE0_ORDER.find((s) => !doneSteps.includes(s)) || 'tones';
   }
 
   container.innerHTML = `
-    <div class="page-header" style="margin-bottom:14px;">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
-        <div>
-          <h1>🎵 ด่าน 0: ฝึกฟัง-พูดพินอินและวรรณยุกต์ (ผ่านทีละขั้น)</h1>
-          <p>ไม่ใช่แค่ฟังเฉยๆ — ทุกขั้นต้อง <strong>ลองออกเสียงจริงและผ่านด่านทดสอบสั้นๆ</strong> เพื่อปลดล็อกขั้นถัดไปจนพร้อมพูดบทสนทนาที่ 1!</p>
-        </div>
-        <label class="pill" style="cursor:pointer; display:inline-flex; align-items:center; gap:6px; padding:6px 12px;">
-          <input type="checkbox" id="toggle-free-explore-s0" ${app.state.settings.freeExplore ? 'checked' : ''} style="accent-color:var(--primary);" />
-          <span>เปิดดูทุกขั้นอิสระ</span>
-        </label>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+      <div>
+        <h1 style="margin:0; font-size:21px;">🎵 ด่าน 0: พินอิน & วรรณยุกต์ (${doneCount}/5 ขั้น)</h1>
       </div>
+      <label class="pill" style="cursor:pointer; display:inline-flex; align-items:center; gap:6px; padding:6px 11px;">
+        <input type="checkbox" id="toggle-free-explore-s0" ${app.state.settings.freeExplore ? 'checked' : ''} style="accent-color:var(--primary);" />
+        <span>เปิดดูทุกขั้นอิสระ</span>
+      </label>
     </div>
 
-    <div class="stage-progress-card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:8px;">
-        <strong style="font-size:14.5px;">ความคืบหน้าด่าน 0: ผ่านแล้ว ${doneCount} / 5 ขั้น</strong>
-        <span class="pill ${doneCount === 5 ? 'pill-jade' : 'pill-primary'}">
-          ${doneCount === 5 ? '✓ ผ่านด่าน 0 แล้ว! พร้อมลุยบทที่ 1' : `ขั้นปัจจุบัน: ${STEP_META[activeTab].label}`}
-        </span>
-      </div>
-      <div class="progress-bar">
-        <div class="progress-fill" style="width:${pct}%"></div>
-      </div>
+    <div class="progress-bar" style="margin-bottom:12px;">
+      <div class="progress-fill" style="width:${pct}%"></div>
     </div>
 
-    <div class="tabs" id="pinyin-tabs" style="gap:6px;">
+    <div class="tabs tabs-scroll" id="pinyin-tabs" style="gap:6px; margin-bottom:14px;">
       ${STAGE0_ORDER.map((id) => {
         const done = isStepDone(app, id);
         const unlocked = isStepUnlocked(app, id);
@@ -123,8 +117,8 @@ export function renderPinyinView(container, app) {
           <button
             class="tab-btn ${activeTab === id ? 'active' : ''}"
             data-tab="${id}"
-            ${!unlocked ? 'disabled title="ผ่านด่านทดสอบของขั้นก่อนหน้าเพื่อปลดล็อก"' : ''}
-            style="padding:7px 12px; font-size:13.5px; ${!unlocked ? 'opacity:0.48; cursor:not-allowed;' : ''}"
+            data-locked="${unlocked ? '0' : '1'}"
+            style="padding:7px 12px; font-size:13.5px; ${!unlocked ? 'opacity:0.5;' : ''}"
           >${icon}${STEP_META[id].label}</button>
         `;
       }).join('')}
@@ -141,7 +135,12 @@ export function renderPinyinView(container, app) {
 
   container.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (btn.disabled) return;
+      if (btn.dataset.locked === '1') {
+        const idx = STAGE0_ORDER.indexOf(btn.dataset.tab);
+        const prevLabel = STEP_META[STAGE0_ORDER[Math.max(0, idx - 1)]].label;
+        app.toast(`ผ่านด่านทดสอบของ "${prevLabel}" ก่อน หรือเปิด "เปิดดูทุกขั้นอิสระ" ด้านบนครับ`);
+        return;
+      }
       switchTab(btn.dataset.tab, container, app);
     });
   });
@@ -161,18 +160,18 @@ function renderNextStepBanner(stepId, isDone, requirementText, startQuizLabel = 
       <div class="next-step-banner">
         <div>
           <strong style="color:var(--jade); font-size:16px;">🎉 ผ่าน${meta.label}เรียบร้อยแล้ว!</strong>
-          <div style="font-size:13.5px; color:var(--ink-muted);">คุณปลดล็อกด่านถัดไปแล้ว กดไปต่อได้เลยครับ</div>
+          <div style="font-size:13.5px; color:var(--ink-muted);">${meta.next ? 'พร้อมไปขั้นถัดไปได้เลยครับ' : 'คุณผ่านด่าน 0 ครบทั้ง 5 ขั้นแล้ว! พร้อมลุยบทสนทนาที่ 1 กันเลย'}</div>
         </div>
         <button class="btn btn-jade" id="go-next-stage0">
-          ${meta.next ? `ไปต่อ: ${meta.nextTitle} →` : '🚀 ผ่านด่าน 0 แล้ว! เริ่มบทสนทนาที่ 1 →'}
+          ${meta.next ? `ไปต่อ: ${meta.nextTitle} →` : '🚀 เริ่มบทสนทนาที่ 1 กันเลย →'}
         </button>
       </div>
     `;
   }
   return `
-    <div class="card" style="margin-top:24px; border:2px dashed #E5C7A8; background:#FFFDF9; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-      <div>
-        <strong style="font-size:15.5px;">🎯 ด่านทดสอบก่อนปลดล็อก "${meta.nextTitle}"</strong>
+    <div class="card" style="margin-top:20px; border:2px dashed #E5C7A8; background:#FFFDF9; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div style="flex:1; min-width:220px;">
+        <strong style="font-size:15px;">🎯 ด่านทดสอบก่อนไป "${meta.nextTitle}"</strong>
         <div style="font-size:13.5px; color:var(--ink-muted); margin-top:2px;">${requirementText}</div>
       </div>
       ${startQuizLabel ? `<button class="btn btn-primary" id="start-step-checkpoint">${startQuizLabel}</button>` : ''}
@@ -183,16 +182,13 @@ function renderNextStepBanner(stepId, isDone, requirementText, startQuizLabel = 
 function bindNextStepButton(body, container, app, stepId) {
   const meta = STEP_META[stepId];
   body.querySelector('#go-next-stage0')?.addEventListener('click', () => {
-    if (meta.next) {
-      switchTab(meta.next, container, app);
-    } else {
-      app.openLesson('daily-1', 'vocab');
-    }
+    if (meta.next) switchTab(meta.next, container, app);
+    else app.openLesson('daily-1', 'vocab');
   });
 }
 
 // ============================================================
-// STEP 1: 4 TONES + LIVE PITCH CONTOUR SPEAKING TRAINER
+// STEP 1: 4 TONES + TRULY LIVE PITCH CONTOUR DRAWING
 // ============================================================
 function renderTonesTab(body, container, app) {
   if (stepQuiz && stepQuiz.stepId === 'tones') {
@@ -206,12 +202,8 @@ function renderTonesTab(body, container, app) {
   const done = isStepDone(app, 'tones');
 
   body.innerHTML = `
-    <div class="card-soft" style="margin-bottom:16px;">
-      <strong>🗣️ วิธีฝึกขั้นที่ 1 (ฟัง + พูดออกเสียงจริงให้เห็นกราฟเสียงตัวเอง!)</strong>
-      <p style="margin:5px 0 0; font-size:14px; color:var(--ink-muted);">
-        1) กด <strong>🔊 ฟังคำพูด</strong> เพื่อจำเสียง → 2) กด <strong>🎤 พูดตาม (ดูกราฟเสียงจริง)</strong> แล้วพูดคำนั้นใส่ไมค์ ระบบจะวาด <strong>เส้นประสีเขียว (เสียงของคุณ)</strong> ทับลงบนกราฟเป้าหมายทันที!
-        <br/>🎯 <strong>เกณฑ์ผ่านขั้นที่ 1:</strong> พูดให้กราฟผ่านอย่างน้อย <strong>2 เสียง</strong> (ผ่านแล้ว ${spokenOk.length}/4 เสียง) <em>หรือกดทำแบบทดสอบฟังแยก 4 เสียงด้านล่าง (กรณีไม่มีไมค์)</em>
-      </p>
+    <div style="font-size:13.5px; color:var(--ink-muted); margin-bottom:12px;">
+      🎯 กด <strong>🔊 ฟัง</strong> แล้วกด <strong>🎤 พูดตาม</strong> ดูเส้นเสียงขยับสดบนกราฟ — พูดผ่าน <strong>2 เสียง</strong> (${spokenOk.length}/4) หรือทำควิซฟังด้านล่างเพื่อไปขั้นที่ 2
     </div>
 
     <div class="grid-2" style="margin-bottom:14px;">
@@ -221,34 +213,32 @@ function renderTonesTab(body, container, app) {
         const passed = spokenOk.includes(t.tone);
         return `
           <div class="card" style="border-top: 4px solid ${t.color}; display:flex; flex-direction:column;">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; min-height:44px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; min-height:40px;">
               <strong style="color:${t.color}; font-size:15px; line-height:1.35;">${t.name}</strong>
-              <span class="pill ${passed ? 'pill-jade' : ''}">${passed ? '✓ พูดผ่านแล้ว' : `ระดับ ${t.chao}`}</span>
+              <span class="pill ${passed ? 'pill-jade' : ''}">${passed ? '✓ ผ่านแล้ว' : `ระดับ ${t.chao}`}</span>
             </div>
-            <svg viewBox="0 0 160 120" style="width:100%; height:102px; margin:8px 0; background:#FAF8F5; border-radius:8px;">
+            <svg viewBox="0 0 160 120" style="width:100%; height:100px; margin:6px 0; background:#FAF8F5; border-radius:8px;">
               <line x1="12" y1="26" x2="148" y2="26" stroke="#E8E1D6" stroke-dasharray="3 3" />
               <line x1="12" y1="65" x2="148" y2="65" stroke="#E8E1D6" stroke-dasharray="3 3" />
               <line x1="12" y1="106" x2="148" y2="106" stroke="#E8E1D6" stroke-dasharray="3 3" />
               <text x="4" y="30" font-size="9" fill="#9A9186">5</text>
               <text x="4" y="69" font-size="9" fill="#9A9186">3</text>
               <text x="4" y="109" font-size="9" fill="#9A9186">1</text>
-              <path d="${t.svgPath}" fill="none" stroke="${t.color}" stroke-opacity="0.38" stroke-width="7" stroke-linecap="round" />
+              <path d="${t.svgPath}" fill="none" stroke="${t.color}" stroke-opacity="0.35" stroke-width="7" stroke-linecap="round" />
               <path d="${t.svgPath}" fill="none" stroke="${t.color}" stroke-width="3" stroke-linecap="round" />
-              ${res && res.svgPath ? `<path d="${res.svgPath}" fill="none" stroke="${res.ok ? '#15803D' : '#EA580C'}" stroke-width="4" stroke-dasharray="5 3" stroke-linecap="round" />` : ''}
+              <path id="live-pitch-path-${t.tone}" d="${res && res.svgPath ? res.svgPath : ''}" fill="none" stroke="${res && !isRec ? (res.ok ? '#15803D' : '#EA580C') : '#0F766E'}" stroke-width="4" stroke-dasharray="5 3" stroke-linecap="round" />
             </svg>
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:6px;">
-              <div>
-                <span class="hanzi-md">${t.example.hanzi}</span>
-                <span class="tone-${t.tone}" style="font-size:18px; margin-left:6px;">${t.example.pinyin}</span>
-                <span style="font-size:13px; color:var(--ink-muted); margin-left:4px;">(${t.example.meaning})</span>
-              </div>
+            <div style="margin-bottom:6px;">
+              <span class="hanzi-md">${t.example.hanzi}</span>
+              <span class="tone-${t.tone}" style="font-size:18px; margin-left:6px;">${t.example.pinyin}</span>
+              <span style="font-size:13px; color:var(--ink-muted); margin-left:4px;">(${t.example.meaning})</span>
             </div>
             <div style="font-size:13px; color:var(--ink-muted); margin-bottom:10px; flex:1;">${t.thaiCompare}</div>
             <div style="display:flex; gap:7px; flex-wrap:wrap;">
               <button class="speak-btn" data-speak="${t.example.hanzi}">🔊 ฟัง</button>
               <button class="speak-btn" data-contour="${t.tone}">〰️ ทำนอง</button>
               <button class="btn ${isRec ? 'btn-primary pulse-recording' : 'btn-soft'} btn-sm" data-pitch-tone="${t.tone}" ${activePitchTone !== null ? 'disabled' : ''}>
-                ${isRec ? `🎙️ พูด "${t.example.pinyin}" เลย! (${pitchProgress}%)` : `🎤 พูดตาม (วัดกราฟ)`}
+                ${isRec ? `🎙️ พูด "${t.example.pinyin}" เลย! (${pitchProgress}%)` : `🎤 พูดตาม (กราฟสด)`}
               </button>
             </div>
             ${
@@ -256,7 +246,7 @@ function renderTonesTab(body, container, app) {
                 ? `
               <div class="${res.ok ? 'feedback-ok' : 'feedback-warn'}" style="margin-top:10px; font-size:13px;">
                 ${res.ok ? '✓ ' : '💡 '}${res.feedback}
-                ${res.audioUrl ? `<div style="margin-top:6px;"><audio controls src="${res.audioUrl}" style="height:30px; width:100%;"></audio></div>` : ''}
+                ${res.audioUrl ? `<div style="margin-top:6px;"><audio controls src="${res.audioUrl}" style="height:34px; width:100%;"></audio></div>` : ''}
               </div>
             `
                 : ''
@@ -269,59 +259,55 @@ function renderTonesTab(body, container, app) {
     ${(() => {
       const t = MANDARIN_TONES[4];
       return `
-        <div class="card neutral-tone-card" style="border-left: 4px solid ${t.color}; margin-bottom:22px;">
-          <div style="flex:1; min-width:240px;">
-            <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
-              <strong style="color:${t.color}; font-size:15.5px;">${t.name}</strong>
-              <span class="pill">ไม่มีเครื่องหมายวรรณยุกต์</span>
-            </div>
-            <div style="font-size:13.5px; color:var(--ink-muted);">${t.thaiCompare}</div>
+        <div class="card neutral-tone-card" style="border-left: 4px solid ${t.color}; margin-bottom:14px;">
+          <div style="flex:1; min-width:220px;">
+            <strong style="color:${t.color}; font-size:15px;">${t.name}</strong>
+            <div style="font-size:13px; color:var(--ink-muted); margin-top:2px;">${t.thaiCompare}</div>
           </div>
-          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <span class="hanzi-md">${t.example.hanzi}</span>
-            <span class="tone-0" style="font-size:17px;">${t.example.pinyin} (${t.example.meaning})</span>
-            <button class="speak-btn" data-speak="${t.example.hanzi}">🔊 ฟังคำพูด</button>
-            <button class="speak-btn" data-contour="0">〰️ ฟังเสียงสั้น</button>
+            <span class="tone-0" style="font-size:16px;">${t.example.pinyin} (${t.example.meaning})</span>
+            <button class="speak-btn" data-speak="${t.example.hanzi}">🔊 ฟัง</button>
           </div>
         </div>
       `;
     })()}
 
-    <div class="section-title">⚡ กฎการผันเสียงสำคัญ 3 ข้อ (Tone Sandhi)</div>
-    <div class="grid-3">
-      ${TONE_SANDHI_RULES.map((rule) => `
-        <div class="card" style="display:flex; flex-direction:column;">
-          <div class="pill pill-primary pill-wrap" style="margin-bottom:8px; width:fit-content;">${rule.formula}</div>
-          <div style="font-weight:700; font-size:15px; margin-bottom:6px;">${rule.title}</div>
-          <p style="font-size:13.5px; color:var(--ink-muted); margin:0 0 12px; flex:1;">${rule.detail}</p>
-          <div>
-            ${rule.examples.map((ex) => `
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; background:var(--surface-soft); border-radius:8px; margin-bottom:6px;">
-                <div style="min-width:0;">
-                  <div><strong style="font-size:17px;">${ex.hanzi}</strong> <span style="font-size:12px; color:var(--ink-muted);">(${ex.meaning})</span></div>
-                  <div style="font-size:12.5px; color:var(--ink-muted);">${ex.written} → <strong style="color:var(--ink);">${ex.spoken}</strong></div>
+    <details class="collapsible-card">
+      <summary>⚡ กฎการผันเสียงสำคัญ 3 ข้อ (Tone Sandhi — อ่านเสริมเมื่อพร้อม)</summary>
+      <div class="grid-3">
+        ${TONE_SANDHI_RULES.map((rule) => `
+          <div class="card-soft" style="display:flex; flex-direction:column;">
+            <div class="pill pill-primary pill-wrap" style="margin-bottom:8px; width:fit-content;">${rule.formula}</div>
+            <div style="font-weight:700; font-size:14.5px; margin-bottom:6px;">${rule.title}</div>
+            <p style="font-size:13px; color:var(--ink-muted); margin:0 0 10px; flex:1;">${rule.detail}</p>
+            <div>
+              ${rule.examples.map((ex) => `
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 9px; background:#fff; border-radius:8px; margin-bottom:6px;">
+                  <div>
+                    <div><strong style="font-size:16px;">${ex.hanzi}</strong> <span style="font-size:12px; color:var(--ink-muted);">(${ex.meaning})</span></div>
+                    <div style="font-size:12px; color:var(--ink-muted);">${ex.written} → <strong style="color:var(--ink);">${ex.spoken}</strong></div>
+                  </div>
+                  <button class="speak-btn" data-speak="${ex.hanzi}" style="align-self:center;">🔊</button>
                 </div>
-                <button class="speak-btn" data-speak="${ex.hanzi}" style="align-self:center;">🔊</button>
-              </div>
-            `).join('')}
+              `).join('')}
+            </div>
           </div>
-        </div>
-      `).join('')}
-    </div>
+        `).join('')}
+      </div>
+    </details>
 
     ${renderNextStepBanner(
       'tones',
       done,
-      `ลองกด "🎤 พูดตาม (วัดกราฟ)" ให้ผ่านอย่างน้อย 2 เสียง (ตอนนี้ผ่าน ${spokenOk.length}/4) หรือทำแบบทดสอบฟังแยกเสียง 4 ข้อเพื่อปลดล็อกขั้นที่ 2`,
-      '🎧 ทำแบบทดสอบฟัง 4 เสียง (กรณีไม่มีไมค์)'
+      `พูดตามให้ผ่านกราฟอย่างน้อย 2 เสียง (ตอนนี้ ${spokenOk.length}/4) หรือทำแบบทดสอบฟัง 4 เสียง (กรณีไม่มีไมค์)`,
+      '🎧 ทำควิซฟัง 4 เสียง'
     )}
   `;
 
+  // Passive audio listen does NOT inflate Streak
   body.querySelectorAll('[data-speak]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      app.speak(btn.dataset.speak);
-      recordActivity(app.state, 'pinyin', 1);
-    });
+    btn.addEventListener('click', () => app.speak(btn.dataset.speak));
   });
 
   body.querySelectorAll('[data-contour]').forEach((btn) => {
@@ -335,24 +321,30 @@ function renderTonesTab(body, container, app) {
       pitchProgress = 0;
       renderTonesTab(body, container, app);
       try {
-        const res = await recordAndAnalyzeTone(tone, 1700, (p) => {
-          pitchProgress = p;
-          const activeBtn = body.querySelector(`[data-pitch-tone="${tone}"]`);
-          const tObj = MANDARIN_TONES.find((x) => x.tone === tone);
-          if (activeBtn && tObj) activeBtn.textContent = `🎙️ พูด "${tObj.example.pinyin}" เลย! (${p}%)`;
+        const res = await recordAndAnalyzeTone(tone, 1900, {
+          onProgress: (p) => {
+            pitchProgress = p;
+            const activeBtn = body.querySelector(`[data-pitch-tone="${tone}"]`);
+            const tObj = MANDARIN_TONES.find((x) => x.tone === tone);
+            if (activeBtn && tObj) activeBtn.textContent = `🎙️ พูด "${tObj.example.pinyin}" เลย! (${p}%)`;
+          },
+          onLivePath: (liveD) => {
+            const pathEl = body.querySelector(`#live-pitch-path-${tone}`);
+            if (pathEl && liveD) pathEl.setAttribute('d', liveD);
+          },
         });
         toneChecks[tone] = res;
         activePitchTone = null;
         playFeedbackChime(res.ok);
         app.state.progress.speakingPractices = (app.state.progress.speakingPractices || 0) + 1;
-        recordActivity(app.state, 'speaking', 1);
+        recordActivity(app.state, 'speaking', 1, { countsForStreak: true });
         if (res.ok) {
           if (!app.state.progress.tonesSpokenOk) app.state.progress.tonesSpokenOk = [];
           if (!app.state.progress.tonesSpokenOk.includes(tone)) {
             app.state.progress.tonesSpokenOk.push(tone);
           }
           if (app.state.progress.tonesSpokenOk.length >= 2) {
-            markStepDone(app, 'tones', '🎉 ยอดเยี่ยม! คุณพูดผ่านวรรณยุกต์แล้ว ปลดล็อกขั้นที่ 2 พยัญชนะ!');
+            markStepDone(app, 'tones', '🎉 ยอดเยี่ยม! พูดผ่านวรรณยุกต์แล้ว ปลดล็อกขั้นที่ 2 พยัญชนะ!');
           } else {
             saveState(app.state);
           }
@@ -360,7 +352,7 @@ function renderTonesTab(body, container, app) {
         renderPinyinView(container, app);
       } catch (err) {
         activePitchTone = null;
-        app.toast(err.message || 'ไม่สามารถเปิดไมโครโฟนได้ ลองใช้แบบทดสอบฟังด้านล่างแทนครับ');
+        app.toast(err.message || 'ไม่สามารถเปิดไมโครโฟนได้ ลองใช้ควิซฟังด้านล่างแทนครับ');
         renderTonesTab(body, container, app);
       }
     });
@@ -376,7 +368,7 @@ function renderTonesTab(body, container, app) {
         choices: ['เสียงที่ 1', 'เสียงที่ 2', 'เสียงที่ 3', 'เสียงที่ 4'],
         explain: `${t.example.hanzi} (${t.example.pinyin}) = ${t.name}`,
       }));
-    stepQuiz = { stepId: 'tones', title: 'แบบทดสอบผ่านขั้นที่ 1: แยกวรรณยุกต์ 4 เสียง', questions: qs, index: 0, score: 0, answered: null, finished: false, passScore: 3 };
+    stepQuiz = { stepId: 'tones', title: 'แบบทดสอบขั้นที่ 1: แยกวรรณยุกต์ 4 เสียง', questions: qs, index: 0, score: 0, answered: null, finished: false, passScore: 3 };
     renderTonesTab(body, container, app);
     app.speak(qs[0].speakText);
   });
@@ -385,7 +377,7 @@ function renderTonesTab(body, container, app) {
 }
 
 // ============================================================
-// STEP 2: 23 INITIALS + ACTIVE SPEAKING DOCK + CHECKPOINT QUIZ
+// STEP 2: 23 INITIALS + SPEAKING DOCK + CHECKPOINT QUIZ
 // ============================================================
 function renderInitialsTab(body, container, app) {
   if (stepQuiz && stepQuiz.stepId === 'initials') {
@@ -408,10 +400,10 @@ function renderInitialsTab(body, container, app) {
       meaning: sel.speakMeaning,
     })}
 
-    <p style="font-size:13.5px; color:var(--ink-muted); margin:0 0 14px;">👇 กดเลือกพยัญชนะด้านล่างทีละตัวเพื่อฟังเสียงและนำขึ้นไปฝึกออกเสียงบนแท่นด้านบน:</p>
+    <p style="font-size:13.5px; color:var(--ink-muted); margin:0 0 12px;">👇 แตะเลือกพยัญชนะด้านล่างเพื่อฟังและฝึกพูดบนแท่นด้านบน:</p>
 
     ${PINYIN_INITIAL_GROUPS.map((group) => `
-      <div style="margin-bottom:22px;">
+      <div style="margin-bottom:20px;">
         <div class="section-title" style="margin-top:0;">${group.title}</div>
         <div class="card-soft" style="margin-bottom:10px; padding:10px 14px; font-size:13.5px;">💡 ${group.tip}</div>
         <div class="grid-4">
@@ -423,7 +415,7 @@ function renderInitialsTab(body, container, app) {
               </div>
               <div style="font-size:13px; font-weight:600; margin-top:4px;">≈ ${item.thai}</div>
               <div style="font-size:12.5px; color:var(--ink-muted); margin-top:2px;">
-                คำฝึก: ${item.speakWord} (${formatTonePinyinHTML(item.speakPinyin, app.state.settings.toneColors)})
+                ${item.speakWord} (${formatTonePinyinHTML(item.speakPinyin, app.state.settings.toneColors)})
               </div>
             </div>
           `).join('')}
@@ -434,8 +426,8 @@ function renderInitialsTab(body, container, app) {
     ${renderNextStepBanner(
       'initials',
       done,
-      'ฝึกออกเสียงกลุ่มพยัญชนะที่คนไทยออกผิดบ่อย (b/p, d/t, j/q/x, zh/ch/sh) ด้านบน แล้วทำแบบทดสอบ 4 ข้อ (ผ่าน 3/4) เพื่อปลดล็อกขั้นที่ 3',
-      '🎯 เริ่มทดสอบผ่านขั้นที่ 2 (4 ข้อ)'
+      'ฝึกออกเสียงพยัญชนะที่คนไทยออกผิดบ่อย (b/p, d/t, j/q/x, zh/ch/sh) แล้วทำแบบทดสอบ 4 ข้อ (ผ่าน 3/4)',
+      '🎯 ทดสอบผ่านขั้นที่ 2 (4 ข้อ)'
     )}
   `;
 
@@ -450,7 +442,6 @@ function renderInitialsTab(body, container, app) {
         dockResult = null;
         dockAudioUrl = null;
         app.speak(found.speakWord);
-        recordActivity(app.state, 'pinyin', 1);
         renderInitialsTab(body, container, app);
       }
     });
@@ -463,7 +454,7 @@ function renderInitialsTab(body, container, app) {
       { speakText: '谢谢', prompt: 'ฟังคำว่า "ขอบคุณ" ขึ้นต้นด้วยพยัญชนะตัวใด?', answer: 'x (ยิ้ม ซ/ช)', choices: ['x (ยิ้ม ซ/ช)', 'sh (ม้วนลิ้น)', 's (ไม่ม้วนลิ้น)', 'q (พ่นลม)'], explain: '谢谢 (xièxie) ใช้ x ฉีกยิ้มเล็กน้อย' },
       { speakText: '吃饭', prompt: 'ฟังคำว่า "กินข้าว" พยางค์แรกม้วนลิ้นพ่นลมคือตัวใด?', answer: 'ch (ม้วนลิ้น พ่นลม)', choices: ['ch (ม้วนลิ้น พ่นลม)', 'zh (ม้วนลิ้น ไม่พ่นลม)', 'q (ยิ้ม พ่นลม)', 'c (ไม่ม้วนลิ้น)'], explain: '吃饭 (chīfàn) ใช้ ch ม้วนลิ้นพ่นลมแรง' },
     ];
-    stepQuiz = { stepId: 'initials', title: 'แบบทดสอบผ่านขั้นที่ 2: พยัญชนะสำคัญ', questions: qs, index: 0, score: 0, answered: null, finished: false, passScore: 3 };
+    stepQuiz = { stepId: 'initials', title: 'แบบทดสอบขั้นที่ 2: พยัญชนะสำคัญ', questions: qs, index: 0, score: 0, answered: null, finished: false, passScore: 3 };
     renderInitialsTab(body, container, app);
     app.speak(qs[0].speakText);
   });
@@ -472,7 +463,7 @@ function renderInitialsTab(body, container, app) {
 }
 
 // ============================================================
-// STEP 3: FINALS + ACTIVE SPEAKING DOCK + CHECKPOINT QUIZ
+// STEP 3: FINALS + SPEAKING DOCK + CHECKPOINT QUIZ
 // ============================================================
 function renderFinalsTab(body, container, app) {
   if (stepQuiz && stepQuiz.stepId === 'finals') {
@@ -495,10 +486,10 @@ function renderFinalsTab(body, container, app) {
       meaning: sel.speakMeaning,
     })}
 
-    <p style="font-size:13.5px; color:var(--ink-muted); margin:0 0 14px;">👇 กดเลือกสระด้านล่าง (โดยเฉพาะ <code>e</code>, <code>ü</code>, <code>an/ang</code>) แล้วฝึกพูดตามบนแท่นด้านบน:</p>
+    <p style="font-size:13.5px; color:var(--ink-muted); margin:0 0 12px;">👇 แตะเลือกสระด้านล่าง (เน้น <code>e</code>, <code>ü</code>, <code>an/ang</code>) แล้วฝึกพูดบนแท่นด้านบน:</p>
 
     ${PINYIN_FINALS.map((g) => `
-      <div style="margin-bottom:22px;">
+      <div style="margin-bottom:20px;">
         <div class="section-title" style="margin-top:0;">${g.group}</div>
         <div class="grid-3">
           ${g.items.map((item) => `
@@ -518,8 +509,8 @@ function renderFinalsTab(body, container, app) {
     ${renderNextStepBanner(
       'finals',
       done,
-      'ฝึกขยับรูปปากออกเสียงสระสำคัญ (e = เออ, ü = อวี, an vs ang) แล้วทำแบบทดสอบ 4 ข้อ (ผ่าน 3/4) เพื่อปลดล็อกขั้นที่ 4',
-      '🎯 เริ่มทดสอบผ่านขั้นที่ 3 (4 ข้อ)'
+      'ฝึกขยับรูปปากออกเสียงสระสำคัญ (e = เออ, ü = อวี, an vs ang) แล้วทำแบบทดสอบ 4 ข้อ (ผ่าน 3/4)',
+      '🎯 ทดสอบผ่านขั้นที่ 3 (4 ข้อ)'
     )}
   `;
 
@@ -534,7 +525,6 @@ function renderFinalsTab(body, container, app) {
         dockResult = null;
         dockAudioUrl = null;
         app.speak(found.speakWord);
-        recordActivity(app.state, 'pinyin', 1);
         renderFinalsTab(body, container, app);
       }
     });
@@ -547,7 +537,7 @@ function renderFinalsTab(body, container, app) {
       { speakText: '可以', prompt: 'ฟังคำว่า "ได้/สามารถ" (kěyǐ) พยางค์แรกสระ e ออกเสียงคล้ายอะไร?', answer: 'เออ (ไม่ใช่ เอ)', choices: ['เออ (ไม่ใช่ เอ)', 'เอ ตรงๆ', 'อา', 'โอ'], explain: 'สระ e เดี่ยวในพินอินออกเสียง "เออ" เสมอ (เข๋ออี่)' },
       { speakText: '学习', prompt: 'เห็นพินอิน "xué" ทำไมเขียนเป็น u แต่ต้องออกเสียง ü?', answer: 'หลัง j/q/x/y ตัดจุดสองจุดของ ü ออก', choices: ['หลัง j/q/x/y ตัดจุดสองจุดของ ü ออก', 'เพราะเป็นคำยืมภาษาอังกฤษ', 'ออกเสียง อู ปกติ', 'เป็นเสียงเบา'], explain: 'j/q/x ไม่เคยผสมกับ u ธรรมดา เห็น ju/qu/xu คือเสียง ü เสมอ!' },
     ];
-    stepQuiz = { stepId: 'finals', title: 'แบบทดสอบผ่านขั้นที่ 3: สระและกฎพินอิน', questions: qs, index: 0, score: 0, answered: null, finished: false, passScore: 3 };
+    stepQuiz = { stepId: 'finals', title: 'แบบทดสอบขั้นที่ 3: สระและกฎพินอิน', questions: qs, index: 0, score: 0, answered: null, finished: false, passScore: 3 };
     renderFinalsTab(body, container, app);
     app.speak(qs[0].speakText);
   });
@@ -555,49 +545,48 @@ function renderFinalsTab(body, container, app) {
   bindNextStepButton(body, container, app, 'finals');
 }
 
-// Shared Active Speaking Dock for Step 2 & Step 3
 function renderSpeakingDock(app, { badge, headline, tip, word, pinyin, meaning }) {
   const canASR = speechEngine.supportsRecognition();
   return `
     <div class="speaking-dock">
       <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
-        <div style="flex:1; min-width:240px;">
+        <div style="flex:1; min-width:220px;">
           <span class="pill pill-primary">${badge}</span>
-          <div style="font-size:18px; font-weight:700; margin-top:6px;">${headline}</div>
+          <div style="font-size:17.5px; font-weight:700; margin-top:6px;">${headline}</div>
           <div style="font-size:13.5px; color:var(--ink-muted); margin-top:2px;">💡 วิธีวางปาก/ลิ้น: ${tip}</div>
         </div>
-        <div class="card" style="padding:12px 16px; min-width:250px; background:#fff;">
+        <div class="card" style="padding:12px 14px; min-width:240px; background:#fff; flex:1;">
           <div style="font-size:12px; color:var(--ink-muted);">คำฝึกออกเสียงจริง (2 พยางค์):</div>
-          <div style="display:flex; align-items:baseline; gap:10px; margin-top:2px;">
+          <div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; margin-top:2px;">
             <span class="hanzi-md">${word}</span>
             <span>${formatTonePinyinHTML(pinyin, app.state.settings.toneColors)}</span>
             <span style="font-size:13px; color:var(--ink-muted);">(${meaning})</span>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
-            <button class="speak-btn" id="dock-listen-btn">🔊 ฟังต้นฉบับ</button>
-            ${
-              canASR
-                ? `<button class="btn ${dockListening ? 'btn-primary pulse-recording' : 'btn-soft'} btn-sm" id="dock-asr-btn">
-                    ${dockListening ? '🎧 กำลังฟัง... พูดเลย!' : '🎤 พูดให้ระบบตรวจ'}
-                  </button>`
-                : ''
-            }
+            <button class="speak-btn" id="dock-listen-btn">🔊 ฟัง</button>
             <button class="btn ${dockRecording ? 'btn-primary pulse-recording' : 'btn-outline'} btn-sm" id="dock-rec-btn">
               ${dockRecording ? '⏹ หยุดอัด' : '🔴 อัดเสียงเทียบ'}
             </button>
+            ${
+              canASR
+                ? `<button class="btn ${dockListening ? 'btn-primary pulse-recording' : 'btn-soft'} btn-sm" id="dock-asr-btn">
+                    ${dockListening ? '🎧 พูดเลย!' : '🎤 ตรวจเสียง'}
+                  </button>`
+                : ''
+            }
           </div>
         </div>
       </div>
       ${
         dockResult
-          ? `<div class="${dockResult.ok ? 'feedback-ok' : 'feedback-warn'}" style="margin-top:12px; font-size:13.5px;">${dockResult.text}</div>`
+          ? `<div class="${dockResult.ok ? 'feedback-ok' : 'feedback-warn'}" style="margin-top:10px; font-size:13.5px;">${dockResult.text}</div>`
           : ''
       }
       ${
         dockAudioUrl
           ? `<div class="speech-box" style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px;">
               <span style="font-size:13px; font-weight:600;">ฟังเสียงที่คุณอัดไว้เทียบกับต้นฉบับ:</span>
-              <audio controls src="${dockAudioUrl}" style="height:32px;"></audio>
+              <audio controls src="${dockAudioUrl}" style="height:34px; max-width:100%;"></audio>
             </div>`
           : ''
       }
@@ -630,12 +619,12 @@ function bindSpeakingDock(body, container, app, targetWord) {
         dockResult = {
           ok,
           text: ok
-            ? `✓ ชัดเจนมาก! ระบบได้ยินว่า "${best.spoken}" (ตรง ${best.score}%) — ฝึกตัวต่อไปได้เลยครับ`
-            : `ระบบได้ยินว่า "${best.spoken}" (ตรง ${best.score}%) ลองกดฟังต้นฉบับแล้วเน้นตำแหน่งลิ้นใหม่อีกทีนะครับ`,
+            ? `✓ ชัดเจน! ระบบได้ยิน "${best.spoken}" (ตรง ${best.score}%) — หมายเหตุ: ใช้เทียบกับเสียงต้นฉบับเพื่อเช็กวรรณยุกต์ด้วยนะครับ`
+            : `ระบบได้ยิน "${best.spoken}" (ตรง ${best.score}%) ลองกดฟังต้นฉบับแล้วเน้นตำแหน่งลิ้นใหม่อีกครั้ง`,
         };
         playFeedbackChime(ok);
         app.state.progress.speakingPractices = (app.state.progress.speakingPractices || 0) + 1;
-        recordActivity(app.state, 'speaking', 1);
+        recordActivity(app.state, 'speaking', 1, { countsForStreak: true });
         renderPinyinView(container, app);
       },
       onError: (msg) => {
@@ -654,10 +643,15 @@ function bindSpeakingDock(body, container, app, targetWord) {
 
   body.querySelector('#dock-rec-btn')?.addEventListener('click', async () => {
     if (dockRecording) {
-      dockAudioUrl = await speechEngine.stopRecording();
+      const { url, hasVoice } = await speechEngine.stopRecording();
       dockRecording = false;
-      app.state.progress.speakingPractices = (app.state.progress.speakingPractices || 0) + 1;
-      recordActivity(app.state, 'speaking', 1);
+      dockAudioUrl = url;
+      if (!hasVoice) {
+        dockResult = { ok: false, text: 'ไม่ได้ยินเสียงพูดในคลิปที่อัด ลองพูดให้ดังขึ้นใกล้ไมค์อีกครั้งนะครับ' };
+      } else {
+        app.state.progress.speakingPractices = (app.state.progress.speakingPractices || 0) + 1;
+        recordActivity(app.state, 'speaking', 1, { countsForStreak: true });
+      }
       renderPinyinView(container, app);
     } else {
       try {
@@ -672,7 +666,7 @@ function bindSpeakingDock(body, container, app, targetWord) {
 }
 
 // ============================================================
-// STEP 4: TONE PAIRS — BOTH LISTENING QUIZ & SPEAKING CHALLENGE
+// STEP 4: TONE PAIRS — LISTEN & SPEAK
 // ============================================================
 function startTonePairListenQuiz() {
   const pool = TONE_PAIRS.filter((x) => x.pair !== '3+3')
@@ -739,22 +733,22 @@ function renderTonePairsTab(body, container, app) {
   }
 
   const done = isStepDone(app, 'pairs');
+  const canASR = speechEngine.supportsRecognition();
 
   body.innerHTML = `
-    <div class="card" style="margin-bottom:20px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
-      <div style="flex:1; min-width:260px;">
-        <strong style="font-size:17px;">🏆 ฝึก 20 คู่เสียงวรรณยุกต์ (เลือกทดสอบได้ทั้ง "ฝึกหู" และ "ฝึกปากพูดจริง")</strong>
-        <p style="margin:4px 0 0; font-size:14px; color:var(--ink-muted);">
-          ผ่านอย่างใดอย่างหนึ่ง (ทดสอบฟัง ≥ 6/8 หรือ พูดออกเสียงชัด ≥ 4/6) เพื่อปลดล็อกขั้นที่ 5! (คะแนนสูงสุดฝึกหู: <strong>${app.state.progress.toneQuizBest || 0}%</strong>)
+    <div class="card" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div style="flex:1; min-width:240px;">
+        <strong style="font-size:16.5px;">🏆 ทดสอบ 20 คู่เสียงวรรณยุกต์</strong>
+        <p style="margin:4px 0 0; font-size:13.5px; color:var(--ink-muted);">
+          เลือกผ่านอย่างใดอย่างหนึ่ง: ทดสอบฟัง ≥ 6/8 ${canASR ? 'หรือ พูดออกเสียง ≥ 4/6 ' : ''}เพื่อไปขั้นที่ 5 (คะแนนฝึกหูสูงสุด: <strong>${app.state.progress.toneQuizBest || 0}%</strong>)
         </p>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn btn-primary" id="start-pair-speak">🎤 ทดสอบพูดออกเสียง (6 คำ)</button>
-        <button class="btn btn-outline" id="start-pair-listen">🎧 ทดสอบฟังแยกเสียง (8 ข้อ)</button>
+        <button class="btn btn-primary" id="start-pair-listen">🎧 ทดสอบฟัง (8 ข้อ)</button>
+        ${canASR ? '<button class="btn btn-outline" id="start-pair-speak">🎤 ทดสอบพูด (6 คำ)</button>' : ''}
       </div>
     </div>
 
-    <div class="section-title" style="margin-top:0;">ตาราง 20 คู่เสียงวรรณยุกต์มาตรฐาน (กดเพื่อฟังและพูดตามก่อนสอบ)</div>
     <div class="grid-4">
       ${TONE_PAIRS.map((tp) => `
         <div class="pinyin-tile" data-speak="${tp.hanzi}">
@@ -764,7 +758,7 @@ function renderTonePairsTab(body, container, app) {
           </div>
           <div class="hanzi-md" style="margin-top:6px;">${tp.hanzi}</div>
           <div class="pinyin-line">${formatTonePinyinHTML(tp.pinyin, app.state.settings.toneColors)}</div>
-          <div style="font-size:13.5px; margin-top:2px;">${tp.meaning}</div>
+          <div style="font-size:13px; margin-top:2px;">${tp.meaning}</div>
           <div class="cue-line">${tp.note}</div>
         </div>
       `).join('')}
@@ -773,11 +767,11 @@ function renderTonePairsTab(body, container, app) {
     ${renderNextStepBanner(
       'pairs',
       done,
-      'เลือกทดสอบ "🎤 ทดสอบพูดออกเสียง (ผ่าน 4/6)" หรือ "🎧 ทดสอบฟังแยกเสียง (ผ่าน 6/8)" ด้านบนเพื่อปลดล็อกขั้นที่ 5'
+      'กด "🎧 ทดสอบฟัง (8 ข้อ)" หรือ "🎤 ทดสอบพูด (6 คำ)" ด้านบนให้ผ่านเกณฑ์เพื่อปลดล็อกขั้นที่ 5'
     )}
   `;
 
-  body.querySelector('#start-pair-speak').addEventListener('click', () => {
+  body.querySelector('#start-pair-speak')?.addEventListener('click', () => {
     startTonePairSpeakQuiz();
     renderTonePairsTab(body, container, app);
   });
@@ -805,9 +799,9 @@ function renderTonePairSpeakQuiz(body, container, app) {
     body.innerHTML = `
       <div class="srs-card">
         <div style="font-size:44px;">${passed ? '🎉' : '💪'}</div>
-        <h2 style="margin:8px 0;">พูดชัดเจนผ่านเกณฑ์ ${st.passed} / ${st.items.length} คำ</h2>
+        <h2 style="margin:8px 0;">พูดผ่านเกณฑ์ ${st.passed} / ${st.items.length} คำ</h2>
         <p style="color:var(--ink-muted);">
-          ${passed ? 'ยอดเยี่ยมมาก! ระบบรู้จำเสียงภาษาจีนฟังคุณออกชัดเจน ปลดล็อกขั้นที่ 5 แล้วครับ' : 'เกือบผ่านแล้ว! ลองฟังตารางคู่เสียงแล้วฝึกพูดใหม่อีกรอบ (เกณฑ์ผ่าน 4/6 คำ)'}
+          ${passed ? 'ยอดเยี่ยม! ปลดล็อกขั้นที่ 5 แล้วครับ' : 'เกณฑ์ผ่านคือ 4/6 คำ ลองฝึกพูดอีกรอบหรือสลับไปทำแบบทดสอบฟังก็ได้ครับ'}
         </p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:16px;">
           ${passed ? '<button class="btn btn-jade" id="speak-go-next">ไปขั้นที่ 5: แยกเสียงสับสน →</button>' : ''}
@@ -832,13 +826,11 @@ function renderTonePairSpeakQuiz(body, container, app) {
   }
 
   const item = st.items[st.index];
-  const canASR = speechEngine.supportsRecognition();
-
   body.innerHTML = `
     <div class="srs-card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
         <span class="pill">คำที่ ${st.index + 1} / ${st.items.length}</span>
-        <span class="pill pill-jade">พูดผ่านแล้ว ${st.passed} คำ (เกณฑ์ 4/6)</span>
+        <span class="pill pill-jade">ผ่านแล้ว ${st.passed} (เกณฑ์ 4/6)</span>
       </div>
       <span class="pill pill-indigo">คู่เสียง ${item.pair} · ${item.note}</span>
       <div class="hanzi-lg" style="margin:12px 0 4px;">${item.hanzi}</div>
@@ -847,13 +839,9 @@ function renderTonePairSpeakQuiz(body, container, app) {
 
       <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
         <button class="btn btn-outline" id="sp-listen">🔊 ฟังต้นฉบับก่อน</button>
-        ${
-          canASR
-            ? `<button class="btn ${st.listening ? 'btn-primary pulse-recording' : 'btn-primary'}" id="sp-mic">
-                ${st.listening ? '🎧 กำลังฟัง... พูดเลย!' : '🎤 กดแล้วพูดคำนี้ใส่ไมค์'}
-              </button>`
-            : `<div class="feedback-warn">เบราว์เซอร์นี้ไม่รองรับ Speech Recognition — แนะนำใช้ Chrome/Edge หรือสลับไปโหมดฝึกหูครับ</div>`
-        }
+        <button class="btn ${st.listening ? 'btn-primary pulse-recording' : 'btn-primary'}" id="sp-mic">
+          ${st.listening ? '🎧 กำลังฟัง... พูดเลย!' : '🎤 กดพูดคำนี้ใส่ไมค์'}
+        </button>
       </div>
 
       ${
@@ -868,7 +856,7 @@ function renderTonePairSpeakQuiz(body, container, app) {
       `
           : `<div style="margin-top:14px;"><button class="btn btn-outline btn-sm" id="sp-skip">ข้ามคำนี้ →</button></div>`
       }
-      <div style="margin-top:14px;"><button class="btn btn-outline btn-sm" id="sp-exit">← กลับไปตารางคู่เสียง</button></div>
+      <div style="margin-top:12px;"><button class="btn btn-outline btn-sm" id="sp-exit">← กลับไปตารางคู่เสียง</button></div>
     </div>
   `;
 
@@ -909,19 +897,17 @@ function renderTonePairSpeakQuiz(body, container, app) {
         }
         st.listening = false;
         const ok = best.score >= 50;
-        if (ok && !st.lastResult?.counted) {
-          st.passed++;
-        }
+        if (ok && !st.lastResult?.counted) st.passed++;
         st.lastResult = {
           ok,
           counted: ok,
           text: ok
-            ? `✓ ชัดเจน! ระบบได้ยินว่า "${best.spoken}" (ตรง ${best.score}%)`
-            : `ระบบได้ยินว่า "${best.spoken}" (ตรง ${best.score}%) — ลองฟังเสียงต้นฉบับแล้วพูดซ้ำอีกที หรือกดไปคำถัดไป`,
+            ? `✓ ชัดเจน! ระบบได้ยิน "${best.spoken}" (ตรง ${best.score}%)`
+            : `ระบบได้ยิน "${best.spoken}" (ตรง ${best.score}%) — ลองฟังต้นฉบับแล้วพูดซ้ำอีกที หรือกดข้าม`,
         };
         playFeedbackChime(ok);
         app.state.progress.speakingPractices = (app.state.progress.speakingPractices || 0) + 1;
-        recordActivity(app.state, 'speaking', 1);
+        recordActivity(app.state, 'speaking', 1, { countsForStreak: true });
         renderTonePairSpeakQuiz(body, container, app);
       },
       onError: (msg) => {
@@ -940,25 +926,23 @@ function renderTonePairSpeakQuiz(body, container, app) {
 }
 
 // ============================================================
-// STEP 5: CONTRAST DRILLS — LISTEN + SPEAK TO UNLOCK LESSON 1
+// STEP 5: CONTRAST DRILLS — PERSISTED PROGRESS IN STATE
 // ============================================================
 function renderContrastTab(body, container, app) {
   const done = isStepDone(app, 'contrast');
-  const passedCount = contrastPassedIds.size;
+  const passedList = getPersistedContrastIds(app);
+  const passedCount = passedList.length;
   const canASR = speechEngine.supportsRecognition();
 
   body.innerHTML = `
-    <div class="card-soft" style="margin-bottom:16px;">
-      <strong>🎯 ด่านสุดท้ายของด่าน 0: แยกเสียงสับสน (ทั้งฟังและพูดให้ชัด!)</strong>
-      <p style="margin:4px 0 0; font-size:14px; color:var(--ink-muted);">
-        ทดสอบผ่านอย่างน้อย <strong>3 คู่</strong> (เลือกได้ทั้ง <strong>🎲 ฟังทายเสียง</strong> หรือ <strong>🎤 พูดให้ระบบแยกออก</strong>) เพื่อผ่านด่าน 0 สมบูรณ์และปลดล็อกบทสนทนาที่ 1! (ตอนนี้ผ่านแล้ว <strong>${passedCount}/3 คู่</strong>)
-      </p>
+    <div style="font-size:13.5px; color:var(--ink-muted); margin-bottom:12px;">
+      🎯 ทดสอบแยกเสียงด้านล่างให้ผ่านอย่างน้อย <strong>3 คู่</strong> (ฟังหรือพูดก็ได้ · ผ่านแล้ว <strong>${passedCount}/3 คู่</strong>) เพื่อจบด่าน 0 สมบูรณ์
     </div>
 
     <div class="grid-2 grid-align-start">
       ${CONTRAST_DRILLS.map((d) => {
         const activeTest = contrastTest && contrastTest.id === d.id ? contrastTest : null;
-        const passed = contrastPassedIds.has(d.id);
+        const passed = passedList.includes(d.id);
         return `
           <div class="card" style="${passed ? 'border-color:#86EFAC;' : ''}">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
@@ -986,7 +970,7 @@ function renderContrastTab(body, container, app) {
                 ? `
               <div class="speech-box">
                 <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
-                  <button class="speak-btn" data-replay-contrast="${d.id}">🔊 ฟังเสียงปริศนาอีกครั้ง</button>
+                  <button class="speak-btn" data-replay-contrast="${d.id}">🔊 ฟังอีกครั้ง</button>
                   <div style="display:flex; gap:8px; flex-wrap:wrap;">
                     <button class="btn btn-outline btn-sm" data-guess-contrast="a">ตอบ ${d.a.speakWord}</button>
                     <button class="btn btn-outline btn-sm" data-guess-contrast="b">ตอบ ${d.b.speakWord}</button>
@@ -995,7 +979,7 @@ function renderContrastTab(body, container, app) {
                 ${
                   activeTest.result
                     ? `<div class="${activeTest.result === 'ok' ? 'feedback-ok' : 'feedback-err'}" style="margin-top:8px; font-size:13px;">
-                        ${activeTest.result === 'ok' ? '✓ ถูกต้อง! แยกเสียงได้แม่นมาก' : `✗ คำที่พูดคือ ${d[activeTest.target].speakWord} (${d[activeTest.target].speakPinyin}) ลองฟังเทียบอีกทีครับ`}
+                        ${activeTest.result === 'ok' ? '✓ ถูกต้อง! แยกเสียงได้แม่นมาก' : `✗ คำที่พูดคือ ${d[activeTest.target].speakWord} (${d[activeTest.target].speakPinyin})`}
                       </div>`
                     : ''
                 }
@@ -1008,18 +992,18 @@ function renderContrastTab(body, container, app) {
                 ? `
               <div class="speech-box">
                 <div style="font-size:13.5px; margin-bottom:8px;">
-                  ลองพูดคำนี้ให้ชัด: <strong>${d[activeTest.target].speakWord}</strong> (${d[activeTest.target].speakPinyin} · ${d[activeTest.target].speakMeaning})
+                  พูดคำนี้ให้ชัด: <strong>${d[activeTest.target].speakWord}</strong> (${d[activeTest.target].speakPinyin} · ${d[activeTest.target].speakMeaning})
                 </div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                  <button class="speak-btn" data-speak="${d[activeTest.target].speakWord}">🔊 ฟังตัวอย่าง</button>
+                  <button class="speak-btn" data-speak="${d[activeTest.target].speakWord}">🔊 ฟัง</button>
                   <button class="btn ${activeTest.listening ? 'btn-primary pulse-recording' : 'btn-primary'} btn-sm" data-run-speak-contrast="${d.id}">
-                    ${activeTest.listening ? '🎧 กำลังฟัง... พูดเลย!' : '🎤 กดพูดใส่ไมค์'}
+                    ${activeTest.listening ? '🎧 พูดเลย!' : '🎤 กดพูดใส่ไมค์'}
                   </button>
                 </div>
                 ${
                   activeTest.result
                     ? `<div class="${activeTest.result === 'ok' ? 'feedback-ok' : 'feedback-warn'}" style="margin-top:8px; font-size:13px;">
-                        ${activeTest.error || (activeTest.result === 'ok' ? `✓ ชัดเจน! ระบบได้ยิน "${activeTest.spoken}" (${activeTest.score}%)` : `ระบบได้ยิน "${activeTest.spoken}" (${activeTest.score}%) ลองเน้นตำแหน่งลิ้นแล้วพูดใหม่อีกครั้งครับ`)}
+                        ${activeTest.error || (activeTest.result === 'ok' ? `✓ ชัดเจน! ระบบได้ยิน "${activeTest.spoken}" (${activeTest.score}%)` : `ระบบได้ยิน "${activeTest.spoken}" (${activeTest.score}%) ลองพูดซ้ำอีกที`)}
                       </div>`
                     : ''
                 }
@@ -1035,7 +1019,7 @@ function renderContrastTab(body, container, app) {
     ${renderNextStepBanner(
       'contrast',
       done,
-      `ทดสอบแยกเสียงด้านบน (ฟังหรือพูดก็ได้) ให้ผ่านอย่างน้อย 3 คู่ (ตอนนี้ ${passedCount}/3) เพื่อผ่านด่าน 0 และปลดล็อกบทสนทนาที่ 1!`
+      `ทดสอบแยกเสียงด้านบน (ฟังหรือพูดก็ได้) ให้ผ่านอย่างน้อย 3 คู่ (ตอนนี้ ${passedCount}/3 คู่) เพื่อจบด่าน 0`
     )}
   `;
 
@@ -1075,10 +1059,12 @@ function renderContrastTab(body, container, app) {
       const isRight = btn.dataset.guessContrast === contrastTest.target;
       contrastTest.result = isRight ? 'ok' : 'err';
       playFeedbackChime(isRight);
-      recordActivity(app.state, 'pinyin', 1);
+      recordActivity(app.state, 'pinyin', 1, { countsForStreak: true });
       if (isRight) {
-        contrastPassedIds.add(contrastTest.id);
-        if (contrastPassedIds.size >= 3) {
+        const list = getPersistedContrastIds(app);
+        if (!list.includes(contrastTest.id)) list.push(contrastTest.id);
+        saveState(app.state);
+        if (list.length >= 3) {
           markStepDone(app, 'contrast', '🎉 ยินดีด้วย! คุณผ่านด่าน 0 ครบทั้ง 5 ขั้นแล้ว พร้อมเริ่มบทที่ 1!');
         }
       }
@@ -1107,10 +1093,12 @@ function renderContrastTab(body, container, app) {
           contrastTest.result = ok ? 'ok' : 'err';
           playFeedbackChime(ok);
           app.state.progress.speakingPractices = (app.state.progress.speakingPractices || 0) + 1;
-          recordActivity(app.state, 'speaking', 1);
+          recordActivity(app.state, 'speaking', 1, { countsForStreak: true });
           if (ok) {
-            contrastPassedIds.add(contrastTest.id);
-            if (contrastPassedIds.size >= 3) {
+            const list = getPersistedContrastIds(app);
+            if (!list.includes(contrastTest.id)) list.push(contrastTest.id);
+            saveState(app.state);
+            if (list.length >= 3) {
               markStepDone(app, 'contrast', '🎉 ยินดีด้วย! คุณผ่านด่าน 0 ครบทั้ง 5 ขั้นแล้ว พร้อมเริ่มบทที่ 1!');
             }
           }
@@ -1135,9 +1123,6 @@ function renderContrastTab(body, container, app) {
   bindNextStepButton(body, container, app, 'contrast');
 }
 
-// ============================================================
-// REUSABLE CHECKPOINT QUIZ UI FOR STAGE 0 STEPS
-// ============================================================
 function renderGenericCheckpointQuiz(body, container, app, onPass, onBack = null) {
   const qState = stepQuiz;
   const meta = STEP_META[qState.stepId];
@@ -1156,7 +1141,7 @@ function renderGenericCheckpointQuiz(body, container, app, onPass, onBack = null
         <p style="color:var(--ink-muted);">
           ${
             passed
-              ? `ผ่านเกณฑ์ (${qState.passScore}/${qState.questions.length}) แล้ว! ปลดล็อก "${meta.nextTitle}" เรียบร้อย`
+              ? `ผ่านเกณฑ์ (${qState.passScore}/${qState.questions.length}) แล้ว! ไป "${meta.nextTitle}" กันต่อเลย`
               : `เกณฑ์ผ่านคือ ${qState.passScore}/${qState.questions.length} ข้อ ลองทบทวนเสียงแล้วสอบใหม่อีกครั้งนะครับ!`
           }
         </p>
@@ -1197,13 +1182,13 @@ function renderGenericCheckpointQuiz(body, container, app, onPass, onBack = null
     <div class="srs-card">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
         <span class="pill">ข้อที่ ${qState.index + 1} / ${qState.questions.length}</span>
-        <span class="pill pill-jade">ถูกแล้ว ${qState.score} (เกณฑ์ผ่าน ${qState.passScore})</span>
+        <span class="pill pill-jade">ถูก ${qState.score} (เกณฑ์ ${qState.passScore})</span>
       </div>
-      <div style="font-weight:700; font-size:15.5px; margin-bottom:8px;">${qState.title}</div>
-      <p style="color:var(--ink-muted); margin:0 0 14px; font-size:14.5px;">${q.prompt}</p>
-      <button class="btn btn-primary" id="cq-play-btn" style="padding:12px 24px; font-size:16px;">🔊 ฟังเสียงโจทย์</button>
+      <div style="font-weight:700; font-size:15px; margin-bottom:6px;">${qState.title}</div>
+      <p style="color:var(--ink-muted); margin:0 0 12px; font-size:14px;">${q.prompt}</p>
+      <button class="btn btn-primary" id="cq-play-btn" style="padding:11px 22px; font-size:15.5px;">🔊 ฟังเสียงโจทย์</button>
 
-      <div class="grid-2" style="margin-top:18px;">
+      <div class="grid-2" style="margin-top:16px;">
         ${q.choices.map((ch) => {
           let cls = 'btn btn-outline';
           if (qState.answered) {
@@ -1217,14 +1202,14 @@ function renderGenericCheckpointQuiz(body, container, app, onPass, onBack = null
       ${
         qState.answered
           ? `
-        <div class="${qState.answered === q.answer ? 'feedback-ok' : 'feedback-err'}" style="margin-top:16px; font-size:14px;">
+        <div class="${qState.answered === q.answer ? 'feedback-ok' : 'feedback-err'}" style="margin-top:14px; font-size:13.5px;">
           ${qState.answered === q.answer ? '✓ ถูกต้องครับ!' : `✗ เฉลยคือ "${q.answer}"`} — ${q.explain}
         </div>
         <button class="btn btn-primary" id="cq-next-btn" style="margin-top:12px;">
           ${qState.index + 1 < qState.questions.length ? 'ข้อถัดไป →' : 'ดูผลคะแนน'}
         </button>
       `
-          : `<div style="margin-top:14px;"><button class="btn btn-outline btn-sm" id="cq-cancel">← กลับไปหน้าฝึก</button></div>`
+          : `<div style="margin-top:12px;"><button class="btn btn-outline btn-sm" id="cq-cancel">← กลับไปหน้าฝึก</button></div>`
       }
     </div>
   `;

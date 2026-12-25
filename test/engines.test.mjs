@@ -28,6 +28,11 @@ import {
 
 import { HANZI_RADICALS } from '../docs/js/data/hanziRadicals.js';
 import { evaluateToneContour } from '../docs/js/engine/pitchDetector.js';
+import { migrateV1ToV2, defaultLanguageState, recordActivity } from '../docs/js/engine/storage.js';
+import { adaptLesson } from '../docs/js/core/contentAdapter.js';
+import { scoreSpeech } from '../docs/js/core/textCompare.js';
+import { registerLanguagePack, getLanguagePack } from '../docs/js/lang/registry.js';
+import { escapeHTML } from '../docs/js/lang/zhPack.js';
 
 test('SM-2 SRS scheduling handles Again, Hard, Good, Easy properly', () => {
   const t0 = 1_700_000_000_000;
@@ -146,4 +151,49 @@ test('Pitch contour evaluator recognizes all 4 Mandarin tone shapes accurately',
   // Mismatch: rising spoken when Tone 4 expected -> fails with helpful feedback
   const wrong = evaluateToneContour([180, 190, 210, 230, 250, 270], 4);
   assert.equal(wrong.ok, false);
+
+  // Tighter Tone 3 check: sharp Tone 4 fall should NOT pass Tone 3
+  const fallAsT3 = evaluateToneContour([270, 255, 240, 225, 200, 180, 165, 155], 3);
+  assert.equal(fallAsT3.ok, false);
+});
+
+test('Multi-Language foundation: Storage v1->v2 migration, Streak Freeze, Content Adapter, and pluggable language pack', () => {
+  // v1 -> v2 migration preserves completed lessons & SRS cards
+  const v1Sample = {
+    version: 1,
+    settings: { showPinyin: false },
+    progress: { completedLessons: ['daily-1'], stage0Steps: ['tones'], streakDays: 5 },
+    srsCards: { 'd1-v1': { id: 'd1-v1', interval: 6, repetitions: 2, easeFactor: 2.5, dueAt: 100 } },
+  };
+  const v2 = migrateV1ToV2(v1Sample);
+  assert.equal(v2.version, 2);
+  assert.equal(v2.activeLang, 'zh');
+  assert.equal(v2.languages.zh.settings.showPinyin, false);
+  assert.deepEqual(v2.languages.zh.progress.completedLessons, ['daily-1']);
+  assert.equal(v2.languages.zh.srsCards['d1-v1'].interval, 6);
+
+  // Streak Freeze protects 1 missed day per 7 days
+  const st = defaultLanguageState();
+  st.progress.streakDays = 4;
+  st.progress.lastStudyDate = '2026-12-20';
+  recordActivity(st, 'reviews', 1, { countsForStreak: true, now: new Date('2026-12-22T10:00:00') });
+  assert.equal(st.progress.streakDays, 5);
+  assert.equal(st.progress.lastFreezeUsedDate, '2026-12-22');
+
+  // Content Adapter produces universal text/reading/pronunciationHint/learnerTurn fields
+  const adapted = adaptLesson(ALL_LESSONS[0]);
+  assert.ok(adapted.vocab[0].text && adapted.vocab[0].reading);
+  assert.equal(typeof adapted.dialogue[0].learnerTurn, 'boolean');
+
+  // Pluggable English language pack test
+  registerLanguagePack({
+    code: 'en-test',
+    speechLang: 'en-US',
+    compare: { mode: 'word-lcs', clean: (s) => s.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim() },
+  });
+  assert.equal(getLanguagePack('en-test').speechLang, 'en-US');
+  assert.equal(scoreSpeech('Hello world!', 'hello world', 'en-test'), 100);
+
+  // XSS escape check
+  assert.equal(escapeHTML('<img src=x onerror=alert(1)>'), '&lt;img src=x onerror=alert(1)&gt;');
 });

@@ -2,7 +2,7 @@
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>中文之路 · ZhongWen Path — เรียนภาษาจีนด้วยตัวเองอย่างถูกหลัก</title>
   <meta name="theme-color" content="#C83E2B" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -20,10 +20,10 @@
   <div class="app-shell">
     <aside class="sidebar" id="sidebar" aria-label="เมนูหลัก">
       <div class="brand">
-        <div class="brand-seal">中</div>
-        <div>
-          <div class="brand-title">中文之路</div>
-          <div class="brand-sub">เรียนจีนด้วยตัวเอง 0→สื่อสารได้</div>
+        <div class="brand-seal" id="brand-seal">中</div>
+        <div style="min-width:0;">
+          <div class="brand-title" id="brand-title">中文之路</div>
+          <div class="brand-sub" id="brand-sub">ภาษาจีนกลาง · 0→สื่อสารได้</div>
         </div>
         <button class="icon-btn mobile-close-btn" id="mobile-close-btn" aria-label="ปิดเมนู">✕</button>
       </div>
@@ -84,6 +84,8 @@
               <option value="0.65">0.65x ช้ามาก</option>
               <option value="0.85" selected>0.85x พอดี</option>
               <option value="1.0">1.0x ปกติ</option>
+              <option value="1.15">1.15x เร็วธรรมชาติ</option>
+              <option value="1.3">1.3x เจ้าของภาษา</option>
             </select>
           </div>
           <div class="voice-status" id="voice-status">กำลังตรวจหาเสียงภาษาจีน...</div>
@@ -93,13 +95,38 @@
 
     <main class="main-area">
       <header class="mobile-header">
-        <button class="icon-btn" id="mobile-menu-btn" aria-label="เปิดเมนู">☰</button>
-        <div class="mobile-title" id="mobile-page-title">中文之路 · เรียนจีนด้วยตัวเอง</div>
+        <button class="icon-btn" id="mobile-menu-btn" aria-label="ตั้งค่าและเมนู">⚙️</button>
+        <div class="mobile-title" id="mobile-page-title">中文之路 · หน้าหลัก</div>
         <button class="btn btn-soft btn-sm" id="mobile-srs-quick" hidden>🧠 <span id="mobile-srs-count">0</span></button>
       </header>
       <div class="content-wrap" id="app-content"></div>
     </main>
   </div>
+
+  <!-- Mobile Bottom Navigation Bar (1-tap access to core learning flows) -->
+  <nav class="bottom-nav" id="bottom-nav" aria-label="แถบนำทางล่าง">
+    <button class="bnav-item active" data-route="dashboard">
+      <span class="bnav-icon">🏠</span>
+      <span>หน้าหลัก</span>
+    </button>
+    <button class="bnav-item" data-route="pinyin">
+      <span class="bnav-icon">🎵</span>
+      <span>ด่าน 0</span>
+    </button>
+    <button class="bnav-item" data-route="curriculum">
+      <span class="bnav-icon">💬</span>
+      <span>บทเรียน</span>
+    </button>
+    <button class="bnav-item" data-route="srs">
+      <span class="bnav-icon">🧠</span>
+      <span>ทบทวน</span>
+      <span class="bnav-badge" id="bnav-srs-badge" hidden>0</span>
+    </button>
+    <button class="bnav-item" data-route="hanzi">
+      <span class="bnav-icon">⌨️</span>
+      <span>ตัวอักษร</span>
+    </button>
+  </nav>
 
   <div class="toast-container" id="toast-container" role="status" aria-live="polite"></div>
   <script type="module" src="./js/app.js"></script>

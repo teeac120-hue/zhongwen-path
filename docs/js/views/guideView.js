@@ -1,39 +1,51 @@
-// 90-Day Roadmap, Windows Voice Setup Guide, Free Resources, and JSON Backup/Restore
+// 90-Day Roadmap, Voice Setup, Free Resources, Storage Protection & JSON Backup/Restore
 import { STUDY_ROADMAP, FREE_RESOURCES } from '../data/hanziRadicals.js';
 import { speechEngine } from '../engine/speech.js';
 import { defaultState, exportStateJSON, importStateJSON, saveState } from '../engine/storage.js';
+import { listLanguagePacks } from '../lang/registry.js';
 
 export function renderGuideView(container, app) {
-  const voices = speechEngine.chineseVoices;
+  const voices = speechEngine.langVoices;
+  const lastBackup = app.state.progress.lastBackupAt
+    ? new Date(app.state.progress.lastBackupAt).toLocaleString('th-TH')
+    : 'ยังไม่เคยสำรอง';
+  const packs = listLanguagePacks();
 
   container.innerHTML = `
-    <div class="page-header">
-      <h1>🗺️ แผนเรียน 90 วัน & ตั้งค่าเสียงภาษาจีน (ฟรี 100%)</h1>
-      <p>เส้นทางเรียนด้วยตัวเองอย่างเป็นระบบจากศูนย์จนสื่อสารได้จริง พร้อมคู่มือตั้งค่าเสียงพูดธรรมชาติและสำรองข้อมูลการเรียน</p>
+    <div class="page-header" style="margin-bottom:16px;">
+      <h1>🗺️ แผน 90 วัน & ตั้งค่าระบบ</h1>
+      <p>เส้นทางเรียนจากศูนย์จนสื่อสารได้จริง พร้อมตั้งค่าเสียงพูด สำรองข้อมูล และข้อมูลแพลตฟอร์ม</p>
     </div>
 
-    <div class="section-title" style="margin-top:0;">📅 แผนปฏิบัติการ 90 วัน (0 → สื่อสารชีวิตประจำวัน ท่องเที่ยว งาน และแชทได้)</div>
-    <div class="grid-2" style="margin-bottom:24px;">
-      ${STUDY_ROADMAP.map((step, i) => `
-        <div class="card">
-          <span class="pill pill-primary">${step.phase}</span>
-          <h3 style="margin:8px 0 4px; font-size:17px;">เฟส ${i + 1}: ${step.title}</h3>
-          <div style="font-size:13.5px; color:var(--jade); font-weight:600; margin-bottom:10px;">🎯 เป้าหมาย: ${step.goal}</div>
-          <ul style="margin:0; padding-left:18px; font-size:13.5px; color:var(--ink-muted);">
-            ${step.daily.map((d) => `<li style="margin-bottom:4px;">${d}</li>`).join('')}
-          </ul>
-        </div>
-      `).join('')}
+    <div class="section-title" style="margin-top:0;">💾 สำรอง / กู้คืนข้อมูลการเรียน (แนะนำทำทุกสัปดาห์)</div>
+    <div class="card" style="margin-bottom:22px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+        <span class="pill ${app.storagePersisted ? 'pill-jade' : 'pill-amber'}">
+          ${app.storagePersisted ? '✓ พื้นที่เก็บข้อมูลถาวร (Persistent)' : '⚠ เก็บในเบราว์เซอร์ (แนะนำเพิ่มลงหน้าจอโฮม + สำรอง JSON)'}
+        </span>
+        <span class="pill">สำรองล่าสุด: ${lastBackup}</span>
+      </div>
+      <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">
+        รองรับทั้งการสำรองเก็บไว้กันเบราว์เซอร์ล้างข้อมูล และการย้ายความคืบหน้าระหว่างมือถือกับคอมพิวเตอร์ (รองรับไฟล์สำรอง v1 และ v2)
+      </p>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" id="export-btn">⬇️ ดาวน์โหลดไฟล์สำรอง (.json)</button>
+        <label class="btn btn-outline btn-sm" style="cursor:pointer;">
+          ⬆️ นำเข้าไฟล์สำรอง (.json)
+          <input type="file" id="import-file" accept=".json" hidden />
+        </label>
+        <button class="btn btn-outline btn-sm" id="reset-progress-btn" style="color:var(--danger); border-color:#FCA5A5;">🗑️ รีเซ็ตข้อมูลทั้งหมด</button>
+      </div>
     </div>
 
-    <div class="section-title">🔊 ตั้งค่าเสียงอ่านภาษาจีน (TTS Voice)</div>
-    <div class="card" style="margin-bottom:24px;">
+    <div class="section-title">🔊 ตั้งค่าเสียงอ่าน (${app.pack.name.th} · ${app.pack.speechLang})</div>
+    <div class="card" style="margin-bottom:22px;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:12px;">
-        <div>
-          <strong>เลือกเสียงภาษาจีนที่มีในเบราว์เซอร์ของคุณ:</strong>
-          <div style="font-size:13px; color:var(--ink-muted);">แนะนำเปิดโปรแกรมด้วย <strong>Microsoft Edge</strong> เพราะมีเสียง AI ภาษาจีน (Microsoft Xiaoxiao / Yunxi Natural) ฟรีและเหมือนคนจีนพูดจริงมาก!</div>
+        <div style="flex:1; min-width:220px;">
+          <strong>เลือกเสียงพูดที่มีในอุปกรณ์ของคุณ:</strong>
+          <div style="font-size:13px; color:var(--ink-muted);">หากมีหลายเสียง ระบบจะสลับเสียงผู้พูด A/B ให้อัตโนมัติในบทสนทนาครับ (บน Windows แนะนำ Edge สำหรับเสียง Microsoft Xiaoxiao Natural ฟรี)</div>
         </div>
-        <button class="btn btn-soft btn-sm" id="test-voice-btn">🔊 ทดสอบฟังเสียงตอนนี้</button>
+        <button class="btn btn-soft btn-sm" id="test-voice-btn">🔊 ทดสอบฟังเสียง</button>
       </div>
 
       ${
@@ -45,20 +57,45 @@ export function renderGuideView(container, app) {
         </select>
       `
           : `
-        <div class="feedback-warn">
-          ยังไม่พบเสียงภาษาจีนในเบราว์เซอร์นี้ครับ! วิธีเพิ่มเสียงจีนฟรีใน Windows (ใช้เวลา 1 นาที):
+        <div class="feedback-warn" style="font-size:13.5px;">
+          ยังไม่พบเสียงภาษาจีนในเบราว์เซอร์นี้ครับ! วิธีเพิ่มเสียงจีนฟรีใน Windows:
           <ol style="margin:6px 0 0; padding-left:20px; font-weight:500;">
             <li>เปิด <strong>Windows Settings</strong> → <strong>Time & language</strong> → <strong>Language & region</strong></li>
-            <li>กด <strong>Add a language</strong> → ค้นหา <strong>Chinese (Simplified, China)</strong> → ติ๊ก <strong>Text-to-speech</strong> แล้วกด Install</li>
-            <li>หรือเปิดเว็บนี้ใน <strong>Microsoft Edge</strong> เพื่อใช้เสียง Microsoft Xiaoxiao Online ได้ทันทีฟรี!</li>
+            <li>กด <strong>Add a language</strong> → <strong>Chinese (Simplified, China)</strong> → ติ๊ก <strong>Text-to-speech</strong></li>
+            <li>หรือเปิดลิงก์นี้บนมือถือ / <strong>Microsoft Edge</strong> เพื่อใช้เสียงธรรมชาติได้ทันทีฟรี</li>
           </ol>
         </div>
       `
       }
     </div>
 
+    <div class="section-title">🌍 ภาษาที่รองรับ (Multi-Language Ready Architecture)</div>
+    <div class="card-soft" style="margin-bottom:22px; font-size:13.5px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+        ${packs.map((p) => `<span class="pill pill-jade">✓ ${p.name.th} (${p.name.native})</span>`).join('')}
+        <span class="pill">⏳ ภาษาอังกฤษ (เร็วๆ นี้)</span>
+        <span class="pill">⏳ ภาษาญี่ปุ่น (เร็วๆ นี้)</span>
+        <span class="pill">⏳ ภาษาเกาหลี (เร็วๆ นี้)</span>
+      </div>
+      <div style="color:var(--ink-muted);">ข้อมูลความคืบหน้าของคุณถูกแยกเก็บเป็นสัดส่วนตามภาษา (Schema v2) พร้อมรองรับการเพิ่มภาษาใหม่โดยข้อมูลไม่ปนกันครับ</div>
+    </div>
+
+    <div class="section-title">📅 แผนปฏิบัติการ 90 วัน</div>
+    <div class="grid-2" style="margin-bottom:22px;">
+      ${STUDY_ROADMAP.map((step, i) => `
+        <div class="card">
+          <span class="pill pill-primary">${step.phase}</span>
+          <h3 style="margin:8px 0 4px; font-size:16.5px;">เฟส ${i + 1}: ${step.title}</h3>
+          <div style="font-size:13px; color:var(--jade); font-weight:600; margin-bottom:8px;">🎯 ${step.goal}</div>
+          <ul style="margin:0; padding-left:18px; font-size:13.5px; color:var(--ink-muted);">
+            ${step.daily.map((d) => `<li style="margin-bottom:4px;">${d}</li>`).join('')}
+          </ul>
+        </div>
+      `).join('')}
+    </div>
+
     <div class="section-title">🚀 แหล่งฝึกภาษาจีนฟรีต่อยอดสู่ระดับเจ้าของภาษา</div>
-    <div class="grid-2" style="margin-bottom:24px;">
+    <div class="grid-2">
       ${FREE_RESOURCES.map((res) => `
         <div class="card">
           <span class="pill pill-indigo pill-wrap">${res.category}</span>
@@ -67,25 +104,10 @@ export function renderGuideView(container, app) {
         </div>
       `).join('')}
     </div>
-
-    <div class="section-title">💾 สำรอง / กู้คืนข้อมูลการเรียนของคุณ</div>
-    <div class="card">
-      <p style="margin:0 0 12px; font-size:14px; color:var(--ink-muted);">
-        ความคืบหน้าและคิวทบทวน SRS ทั้งหมดถูกเก็บไว้ในเครื่องของคุณอย่างปลอดภัย คุณสามารถส่งออกเป็นไฟล์ JSON เพื่อสำรองหรือย้ายไปเปิดเครื่องอื่นได้ตลอดเวลา
-      </p>
-      <div style="display:flex; gap:10px; flex-wrap:wrap;">
-        <button class="btn btn-outline" id="export-btn">⬇️ ดาวน์โหลดไฟล์สำรอง (.json)</button>
-        <label class="btn btn-outline" style="cursor:pointer;">
-          ⬆️ นำเข้าไฟล์สำรอง (.json)
-          <input type="file" id="import-file" accept=".json" hidden />
-        </label>
-        <button class="btn btn-outline" id="reset-progress-btn" style="color:var(--danger); border-color:#FCA5A5;">🗑️ รีเซ็ตข้อมูลทั้งหมด</button>
-      </div>
-    </div>
   `;
 
   container.querySelector('#test-voice-btn')?.addEventListener('click', () => {
-    app.speak('你好！欢迎来到中文之路，每天坚持练习，你一定可以流利地说中文！');
+    app.speak(app.pack.sampleTestSentence);
   });
 
   container.querySelector('#voice-selector')?.addEventListener('change', (e) => {
@@ -105,6 +127,7 @@ export function renderGuideView(container, app) {
     a.click();
     URL.revokeObjectURL(url);
     app.toast('ดาวน์โหลดไฟล์สำรองข้อมูลเรียบร้อยแล้ว');
+    renderGuideView(container, app);
   });
 
   container.querySelector('#import-file').addEventListener('change', async (e) => {

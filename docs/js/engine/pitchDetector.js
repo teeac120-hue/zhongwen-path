@@ -1,24 +1,20 @@
-// Real-time Microphone Pitch Detector (Autocorrelation) & Mandarin Tone Contour Evaluator
+// Real-Time Microphone Pitch Detector (Autocorrelation) & Mandarin Tone Contour Evaluator
+// Supports live SVG curve updates while speaking + iOS Safari AudioContext/MIME safety
+import { pickSupportedAudioMime } from './speech.js';
 
-/**
- * Estimate fundamental frequency (Hz) from a Float32 time-domain audio buffer using autocorrelation.
- * Returns null if frame is silent or unvoiced.
- */
 export function detectPitchHz(buffer, sampleRate) {
   const size = buffer.length;
   let rms = 0;
   for (let i = 0; i < size; i++) rms += buffer[i] * buffer[i];
   rms = Math.sqrt(rms / size);
-  if (rms < 0.018) return null; // Silence gate
+  if (rms < 0.018) return null;
 
-  // Human voice F0 bounds: 75 Hz .. 480 Hz
   const minLag = Math.floor(sampleRate / 480);
   const maxLag = Math.min(Math.floor(sampleRate / 75), Math.floor(size / 2));
 
   let bestLag = -1;
   let bestCorr = 0;
 
-  // Normalize energy for clearer correlation peak
   for (let lag = minLag; lag <= maxLag; lag++) {
     let num = 0;
     let denA = 0;
@@ -42,9 +38,6 @@ export function detectPitchHz(buffer, sampleRate) {
   return sampleRate / bestLag;
 }
 
-/**
- * Remove outlier octave spikes using a 3-point median filter.
- */
 export function smoothPitchSeries(hzPoints) {
   if (!hzPoints || hzPoints.length < 3) return hzPoints || [];
   const out = [];
@@ -58,10 +51,23 @@ export function smoothPitchSeries(hzPoints) {
   return out;
 }
 
-/**
- * Convert raw Hz series into normalized SVG path points (x: 20..140, y: 24..108)
- * and evaluate how closely the spoken contour matches Mandarin tone 1, 2, 3, or 4.
- */
+export function buildContourSvgPath(rawHzPoints, targetTone) {
+  const pts = smoothPitchSeries(rawHzPoints).filter((v) => Number.isFinite(v) && v >= 75 && v <= 480);
+  if (pts.length < 2) return '';
+  const sorted = [...pts].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const semis = pts.map((hz) => 12 * Math.log2(hz / median));
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const yCenter = targetTone === 1 ? 32 : targetTone === 3 ? 84 : 64;
+  return semis
+    .map((st, idx) => {
+      const x = 20 + (idx / (semis.length - 1)) * 120;
+      const y = clamp(yCenter - st * 6.2, 18, 112);
+      return `${idx === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
+    })
+    .join(' ');
+}
+
 export function evaluateToneContour(rawHzPoints, targetTone) {
   const pts = smoothPitchSeries(rawHzPoints).filter((v) => Number.isFinite(v) && v >= 75 && v <= 480);
   if (pts.length < 4) {
@@ -72,7 +78,6 @@ export function evaluateToneContour(rawHzPoints, targetTone) {
     };
   }
 
-  // Convert Hz to semitones relative to median so male & female voices are judged fairly
   const sorted = [...pts].sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)];
   const semis = pts.map((hz) => 12 * Math.log2(hz / median));
@@ -88,32 +93,22 @@ export function evaluateToneContour(rawHzPoints, targetTone) {
   const maxVal = Math.max(...semis);
   const span = maxVal - minVal;
   const delta = endAvg - startAvg;
-
-  // Map semitones [-6..+6] onto SVG y [106..24] (higher pitch = smaller y)
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const yCenter = targetTone === 1 ? 34 : targetTone === 3 ? 86 : 64;
-  const coords = semis.map((st, idx) => {
-    const x = 20 + (idx / (n - 1)) * 120;
-    const y = clamp(yCenter - st * 6.2, 20, 110);
-    return `${idx === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
-  });
-  const svgPath = coords.join(' ');
+  const svgPath = buildContourSvgPath(pts, targetTone);
 
   let ok = false;
   let feedback = '';
 
   if (targetTone === 1) {
-    // High & flat: small overall delta and narrow span
-    if (Math.abs(delta) <= 2.2 && span <= 4.5) {
+    // High & flat: strict flatness
+    if (Math.abs(delta) <= 1.8 && span <= 3.8) {
       ok = true;
-      feedback = 'เยี่ยมมาก! เสียงเรียบคงที่ตรงทรงเสียงที่ 1 (55) เลยครับ';
-    } else if (delta > 2.2) {
+      feedback = 'เยี่ยมมาก! เสียงนิ่งเรียบคงที่ตรงทรงเสียงที่ 1 (55) เลยครับ';
+    } else if (delta > 1.8) {
       feedback = 'เสียงตอนท้ายพุ่งขึ้นคล้ายเสียง 2 ครับ ลองลากเสียงสูงให้ "นิ่งเรียบ" ตั้งแต่ต้นจนจบ';
     } else {
       feedback = 'เสียงตกลงช่วงท้ายคล้ายเสียง 4 ครับ ลองเกร็งเสียงสูงไว้ให้นิ่งสม่ำเสมอ';
     }
   } else if (targetTone === 2) {
-    // Rising: end noticeably higher than start
     if (delta >= 1.8) {
       ok = true;
       feedback = 'ยอดเยี่ยม! เสียงพุ่งขึ้นชัดเจน ตรงทรงเสียงที่ 2 (35) แล้วครับ';
@@ -123,16 +118,19 @@ export function evaluateToneContour(rawHzPoints, targetTone) {
       feedback = 'เสียงยังค่อนข้างเรียบอยู่ ลองยกปลายเสียงพุ่งขึ้นให้ชัดกว่านี้อีกนิดครับ';
     }
   } else if (targetTone === 3) {
-    // Low dipping: dips down in middle OR drops low without sharp high-to-low fall
-    const dipped = midAvg < startAvg - 0.8 || minVal <= -1.8 || (delta < -0.5 && span >= 1.5);
-    if (dipped && !(startAvg - endAvg > 4.5 && midAvg > endAvg + 1.0)) {
+    // Tighter Tone 3 check: must dip below both start & end (214) OR stay distinctly low-dipping without sharp Tone-4 fall
+    const isSharpFall = startAvg - endAvg >= 2.2 && midAvg >= endAvg + 0.5;
+    const dippedInMiddle = midAvg < startAvg - 0.9 && midAvg < endAvg - 0.5;
+    const lowCreakDip = minVal <= -2.0 && !isSharpFall;
+    if (!isSharpFall && (dippedInMiddle || lowCreakDip)) {
       ok = true;
       feedback = 'ดีมาก! กดเสียงลงต่ำลึกได้ทรงเสียงที่ 3 (214) แล้วครับ';
+    } else if (isSharpFall) {
+      feedback = 'เสียงนี้ตกตรงๆ คล้ายเสียง 4 ครับ เสียง 3 ต้อง "กดต่ำลึกช่วงกลาง" ไม่ใช่ตกห้วนลงมา';
     } else {
-      feedback = 'เสียงยังไม่ค่อยจมลงต่ำ ลองกดเสียงลงลึกๆ ในลำคอ (นึกถึงเสียงพูดงึมงำต่ำๆ) แล้วลองใหม่ครับ';
+      feedback = 'เสียงยังไม่ค่อยจมลงต่ำ ลองกดเสียงลงลึกๆ ในลำคอช่วงกลางคำแล้วค่อยคลายขึ้นนิดหน่อยครับ';
     }
   } else if (targetTone === 4) {
-    // Sharp falling: start noticeably higher than end
     if (delta <= -1.8) {
       ok = true;
       feedback = 'เป๊ะมาก! เสียงตกลงเร็วและคมชัด ตรงทรงเสียงที่ 4 (51) เลยครับ';
@@ -150,15 +148,33 @@ export function evaluateToneContour(rawHzPoints, targetTone) {
 }
 
 /**
- * Capture ~1.6 seconds of microphone audio, returning both detected Hz samples and a playable Blob URL.
+ * Capture ~1.9 seconds of microphone audio with LIVE SVG curve callback every ~45ms
+ * and iOS Safari-safe AudioContext creation + MIME-safe MediaRecorder playback.
  */
-export async function recordAndAnalyzeTone(targetTone, durationMs = 1700, onProgress = null) {
+export async function recordAndAnalyzeTone(targetTone, durationMs = 1900, { onProgress = null, onLivePath = null } = {}) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     throw new Error('เบราว์เซอร์ไม่รองรับการใช้ไมโครโฟน');
   }
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+  // Create & resume AudioContext synchronously inside user click handler (required on iOS Safari)
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   const ctx = new AudioContext();
+  if (ctx.state === 'suspended') {
+    ctx.resume().catch(() => {});
+  }
+
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (err) {
+    ctx.close().catch(() => {});
+    throw err;
+  }
+
+  if (ctx.state === 'suspended') {
+    await ctx.resume().catch(() => {});
+  }
+
   const source = ctx.createMediaStreamSource(stream);
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 2048;
@@ -166,8 +182,9 @@ export async function recordAndAnalyzeTone(targetTone, durationMs = 1700, onProg
 
   const chunks = [];
   let recorder = null;
+  const mimeType = pickSupportedAudioMime();
   if (typeof MediaRecorder !== 'undefined') {
-    recorder = new MediaRecorder(stream);
+    recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
     recorder.ondataavailable = (e) => {
       if (e.data && e.data.size > 0) chunks.push(e.data);
     };
@@ -183,20 +200,26 @@ export async function recordAndAnalyzeTone(targetTone, durationMs = 1700, onProg
       const elapsed = performance.now() - startedAt;
       analyser.getFloatTimeDomainData(buffer);
       const hz = detectPitchHz(buffer, ctx.sampleRate);
-      if (hz) hzPoints.push(hz);
+      if (hz) {
+        hzPoints.push(hz);
+        if (onLivePath && hzPoints.length >= 2) {
+          onLivePath(buildContourSvgPath(hzPoints, targetTone));
+        }
+      }
       if (onProgress) onProgress(Math.min(100, Math.round((elapsed / durationMs) * 100)));
       if (elapsed >= durationMs) {
         clearInterval(timer);
         resolve();
       }
-    }, 35);
+    }, 45);
   });
 
   let audioUrl = null;
   if (recorder && recorder.state !== 'inactive') {
+    const actualMime = recorder.mimeType || mimeType || 'audio/mp4';
     audioUrl = await new Promise((resolve) => {
       recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: 'audio/webm' });
+        const blob = new Blob(chunks, { type: actualMime });
         resolve(URL.createObjectURL(blob));
       };
       recorder.stop();
@@ -204,7 +227,7 @@ export async function recordAndAnalyzeTone(targetTone, durationMs = 1700, onProg
   }
 
   stream.getTracks().forEach((t) => t.stop());
-  await ctx.close();
+  await ctx.close().catch(() => {});
 
   const result = evaluateToneContour(hzPoints, targetTone);
   return { ...result, audioUrl };

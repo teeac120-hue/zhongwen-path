@@ -33,6 +33,11 @@
   box-sizing: border-box;
 }
 
+/* Ensure HTML hidden attribute always wins over flex/grid button rules */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   font-family: 'Noto Sans Thai', 'Noto Sans SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
@@ -117,8 +122,131 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   transition: filter 0.15s;
 }
 
-.roleplay-hidden:hover {
+.roleplay-hidden.revealed {
   filter: blur(0);
+}
+
+/* Single-row horizontal scrollable tabs */
+.tabs-scroll {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding-bottom: 10px;
+}
+.tabs-scroll::-webkit-scrollbar { display: none; }
+.tabs-scroll .tab-btn { flex-shrink: 0; white-space: nowrap; }
+
+/* Collapsible details card (e.g. Tone Sandhi) */
+details.collapsible-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-top: 16px;
+}
+details.collapsible-card summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 15px;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+details.collapsible-card summary::-webkit-details-marker { display: none; }
+details.collapsible-card summary::after {
+  content: '▾ เปิดดู';
+  font-size: 12.5px;
+  color: var(--primary);
+  font-weight: 600;
+  white-space: nowrap;
+}
+details.collapsible-card[open] summary::after { content: '▴ ซ่อน'; }
+details.collapsible-card[open] summary { margin-bottom: 14px; }
+
+/* Goal Picker on Day-1 Onboarding */
+.goal-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.goal-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.goal-card:hover { border-color: var(--primary); background: var(--primary-soft); }
+.goal-card.selected {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* Lesson Celebration Summary */
+.celebration-card {
+  background: linear-gradient(135deg, #E7F5EF 0%, #F4FBF7 100%);
+  border: 2px solid #86EFAC;
+  border-radius: 18px;
+  padding: 28px 24px;
+  text-align: center;
+  box-shadow: var(--shadow-md);
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+/* Mobile Bottom Navigation Bar */
+.bottom-nav {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  z-index: 30;
+  box-shadow: 0 -2px 12px rgba(31, 28, 24, 0.06);
+}
+.bnav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 46px;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  position: relative;
+  border-radius: 8px;
+}
+.bnav-item.active {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.bnav-icon { font-size: 18px; line-height: 1; }
+.bnav-badge {
+  position: absolute;
+  top: 2px;
+  right: 18%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
 }
 
 /* Stage 0 Guided Stepper & Active Speaking Dock */
@@ -126,8 +254,8 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 16px 18px;
-  margin-bottom: 18px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
   box-shadow: var(--shadow);
 }
 
@@ -135,8 +263,8 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   background: linear-gradient(180deg, #FFFDF9 0%, #FBF5EC 100%);
   border: 2px solid #E7D5BE;
   border-radius: var(--radius);
-  padding: 18px 20px;
-  margin-bottom: 20px;
+  padding: 16px 18px;
+  margin-bottom: 18px;
   box-shadow: var(--shadow);
 }
 
@@ -147,7 +275,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 }
 
 .next-step-banner {
-  margin-top: 26px;
+  margin-top: 24px;
   background: var(--jade-soft);
   border: 1px solid #B7E1CE;
   border-radius: var(--radius);
@@ -944,6 +1072,11 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Hide desktop keyboard shortcut badges on touch/mobile */
+@media (hover: none), (max-width: 900px) {
+  .kbd-hint { display: none; }
+}
+
 /* Responsive */
 @media (max-width: 900px) {
   .sidebar {
@@ -954,21 +1087,37 @@ button:focus-visible, select:focus-visible, input:focus-visible {
     box-shadow: var(--shadow-md);
   }
   .sidebar.open { left: 0; }
-  .mobile-close-btn { display: inline-flex; }
+  .mobile-close-btn { display: inline-flex; min-height: 40px; min-width: 40px; align-items: center; justify-content: center; }
   .mobile-header { display: flex; }
   .mobile-title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .content-wrap { padding: 18px 16px 60px; }
+  .bottom-nav { display: flex; }
+  .content-wrap { padding: 14px 14px 92px; }
+  .toast-container { bottom: 76px; right: 14px; left: 14px; }
   .grid-4 { grid-template-columns: repeat(2, 1fr); }
   .grid-3 { grid-template-columns: repeat(2, 1fr); }
   .grid-2 { grid-template-columns: 1fr; }
-  .hero-banner { flex-direction: column; align-items: flex-start; }
+  .goal-grid { grid-template-columns: repeat(2, 1fr); }
+  .hero-banner { flex-direction: column; align-items: flex-start; padding: 18px; }
   .srs-rating-grid { grid-template-columns: repeat(2, 1fr); }
   .dialogue-row { flex-direction: column; gap: 8px; }
   .dialogue-row .speak-btn { align-self: flex-start; }
+
+  /* 44px minimum touch target compliance on mobile */
+  .speak-btn, .btn-sm, .tab-btn, .icon-btn {
+    min-height: 44px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .page-header { margin-bottom: 14px; }
+  .page-header h1 { font-size: 20px; }
+  .page-header p { font-size: 13.5px; }
 }
 
 @media (max-width: 520px) {
-  .grid-4, .grid-3 { grid-template-columns: 1fr; }
-  .page-header h1 { font-size: 21px; }
-  .srs-card { padding: 22px 16px; }
+  .grid-3 { grid-template-columns: 1fr; }
+  /* Keep 2x2 stat cards compact on mobile instead of 4 tall stacked rows */
+  .grid-4 { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .stat-card { padding: 12px 13px; }
+  .stat-value { font-size: 21px; }
+  .srs-card { padding: 20px 15px; }
 }

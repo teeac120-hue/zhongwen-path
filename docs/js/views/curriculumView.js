@@ -1,5 +1,7 @@
 // Curriculum Track Browser & 5-Step Active Lesson Player
-import { TRACKS, ALL_LESSONS, getLessonById, getLessonItemIds } from '../data/curriculumIndex.js';
+// Per-track progression, honest speaking gate (VAD + self-confirm), separated listening-fallback status,
+// tap-to-reveal Roleplay, multi-voice dialogue, hash routing, and Lesson Completion Celebration!
+import { ALL_LESSONS, getOrderedTracks, getLessonById, getLessonItemIds } from '../data/curriculumIndex.js';
 import { formatTonePinyinHTML, scoreChineseSpeech } from '../engine/srs.js';
 import { speechEngine } from '../engine/speech.js';
 import { playFeedbackChime } from '../engine/toneAudio.js';
@@ -15,9 +17,11 @@ let speakingLineIdx = -1;
 let recordingLineIdx = -1;
 let listeningLineIdx = -1;
 let roleplayMode = false;
-let recordedAudioUrls = {}; // { [lineIdx]: blobUrl }
-let recognitionResult = {}; // { [lineIdx]: { spoken, score } }
-let fallbackQuiz = null; // { lessonId, questions, index, score, answered, finished }
+let revealedRoleplayLines = new Set();
+let recordedClips = {}; // { [lineIdx]: { url, hasVoice, confirmed } }
+let recognitionResult = {}; // { [lineIdx]: { spoken, score, error } }
+let fallbackQuiz = null;
+let celebrationSummary = null;
 
 function getLessonCheck(app, lessonId) {
   if (!app.state.progress.lessonChecks) app.state.progress.lessonChecks = {};
@@ -31,29 +35,39 @@ function getLessonCheck(app, lessonId) {
   return app.state.progress.lessonChecks[lessonId];
 }
 
-function isLessonUnlocked(app, lesson) {
+/**
+ * Unlock the 1st lesson of EVERY track so learners can start with their chosen goal track
+ * (Daily / Travel / Business / Casual), while locking subsequent lessons inside each track!
+ */
+function isLessonUnlocked(app, lesson, trackLessons) {
   if (app.state.settings.freeExplore) return true;
-  if (lesson.order === 1) return true;
-  const prev = ALL_LESSONS.find((l) => l.order === lesson.order - 1);
-  if (!prev) return true;
-  return (app.state.progress.completedLessons || []).includes(prev.id);
+  const idx = trackLessons.findIndex((l) => l.id === lesson.id);
+  if (idx <= 0) return true;
+  const prevInTrack = trackLessons[idx - 1];
+  return (app.state.progress.completedLessons || []).includes(prevInTrack.id);
 }
 
-function isLessonReadyToComplete(app, lesson) {
-  if (app.state.settings.freeExplore) return true;
+function getLessonGateStatus(app, lesson) {
   const chk = getLessonCheck(app, lesson.id);
-  const buildersOk = chk.buildersPassed.length >= lesson.builders.length;
-  const speakingOk = chk.spokenLines.length >= 2 || chk.fallbackQuizPassed;
-  return buildersOk && speakingOk;
+  const buildersCount = chk.buildersPassed.length;
+  const buildersTotal = lesson.builders.length;
+  const spokenCount = chk.spokenLines.length;
+  const buildersOk = buildersCount >= buildersTotal;
+  const spokenOk = spokenCount >= 2;
+  const listeningFallbackOnly = !spokenOk && Boolean(chk.fallbackQuizPassed);
+  const ready = app.state.settings.freeExplore || (buildersOk && (spokenOk || listeningFallbackOnly));
+  return { chk, buildersCount, buildersTotal, spokenCount, buildersOk, spokenOk, listeningFallbackOnly, ready };
 }
 
 export function setActiveLesson(lessonId, tab = 'vocab') {
   activeLessonId = lessonId;
   lessonTab = tab;
   builderStates = {};
-  recordedAudioUrls = {};
+  recordedClips = {};
   recognitionResult = {};
+  revealedRoleplayLines = new Set();
   fallbackQuiz = null;
+  celebrationSummary = null;
   speakingLineIdx = -1;
   listeningLineIdx = -1;
   isPlayingDialogue = false;
@@ -68,14 +82,19 @@ function goLessonTab(tab, app) {
   speakingLineIdx = -1;
   listeningLineIdx = -1;
   lessonTab = tab;
+  if (activeLessonId) app.setHashSilently(`lesson/${activeLessonId}/${tab}`);
   renderCurriculumView(document.getElementById('app-content'), app);
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo(0, 0);
 }
 
 export function renderCurriculumView(container, app) {
   if (activeLessonId) {
     const lesson = getLessonById(activeLessonId);
     if (lesson) {
+      if (celebrationSummary && celebrationSummary.lessonId === lesson.id) {
+        renderCelebrationView(container, app, lesson, celebrationSummary);
+        return;
+      }
       renderLessonPlayer(container, app, lesson);
       return;
     }
@@ -86,72 +105,68 @@ export function renderCurriculumView(container, app) {
 function renderTrackBrowser(container, app) {
   const completed = app.state.progress.completedLessons || [];
   const stage0Done = (app.state.progress.stage0Steps || []).length;
-  const filteredTracks = selectedTrackId === 'all' ? TRACKS : TRACKS.filter((t) => t.id === selectedTrackId);
+  const orderedTracks = getOrderedTracks(app.state.settings.learningGoal);
+  const filteredTracks = selectedTrackId === 'all' ? orderedTracks : orderedTracks.filter((t) => t.id === selectedTrackId);
 
   container.innerHTML = `
-    <div class="page-header" style="margin-bottom:16px;">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
-        <div>
-          <h1>💬 บทเรียนสื่อสาร 4 หมวด (20 บท · ผ่านทีละด่าน)</h1>
-          <p>ทุกบทต้องผ่านแบบฝึกเรียงประโยค + ฝึกพูดออกเสียงจริง ถึงจะปลดล็อกบทถัดไป เพื่อให้สื่อสารได้จริงทุกขั้นตอน</p>
-        </div>
-        <label class="pill" style="cursor:pointer; display:inline-flex; align-items:center; gap:6px; padding:6px 12px;">
-          <input type="checkbox" id="toggle-free-explore-cur" ${app.state.settings.freeExplore ? 'checked' : ''} style="accent-color:var(--primary);" />
-          <span>เปิดดูทุกบทอิสระ</span>
-        </label>
-      </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+      <h1 style="margin:0; font-size:21px;">💬 บทเรียน 4 หมวด (20 บท)</h1>
+      <label class="pill" style="cursor:pointer; display:inline-flex; align-items:center; gap:6px; padding:6px 11px;">
+        <input type="checkbox" id="toggle-free-explore-cur" ${app.state.settings.freeExplore ? 'checked' : ''} style="accent-color:var(--primary);" />
+        <span>เปิดดูทุกบทอิสระ</span>
+      </label>
     </div>
 
     ${
       stage0Done < 5
         ? `
-      <div class="card-soft" style="margin-bottom:18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-        <div>
-          <strong>🎵 ด่าน 0 (พินอิน & วรรณยุกต์): ผ่านแล้ว ${stage0Done}/5 ขั้น</strong>
-          <div style="font-size:13.5px; color:var(--ink-muted);">ถ้าเริ่มจากศูนย์ แนะนำฝึกผ่านด่าน 0 ให้ครบก่อน จะช่วยให้พูดบทที่ 1–20 ได้ชัดเหมือนเจ้าของภาษาครับ</div>
-        </div>
-        <button class="btn btn-soft btn-sm" id="go-stage0-from-cur">ไปฝึกด่าน 0 ต่อ →</button>
+      <div class="card-soft" style="margin-bottom:14px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <span style="font-size:13.5px;">🎵 ด่าน 0 (พินอิน & วรรณยุกต์): ผ่านแล้ว <strong>${stage0Done}/5 ขั้น</strong> — แนะนำปูเสียงก่อนจะพูดชัดขึ้นมาก</span>
+        <button class="btn btn-soft btn-sm" id="go-stage0-from-cur">ไปด่าน 0 →</button>
       </div>
     `
         : ''
     }
 
-    <div class="tabs">
-      <button class="tab-btn ${selectedTrackId === 'all' ? 'active' : ''}" data-track="all">ทั้งหมด (20 บท)</button>
-      ${TRACKS.map((t) => `
-        <button class="tab-btn ${selectedTrackId === t.id ? 'active' : ''}" data-track="${t.id}">${t.name.replace(/^หมวด \d: /, '')} (${t.lessons.length})</button>
+    <div class="tabs tabs-scroll" style="margin-bottom:16px;">
+      <button class="tab-btn ${selectedTrackId === 'all' ? 'active' : ''}" data-track="all">ทั้งหมด (20)</button>
+      ${orderedTracks.map((t) => `
+        <button class="tab-btn ${selectedTrackId === t.id ? 'active' : ''}" data-track="${t.id}">${t.icon} ${t.shortName} (${t.lessons.length})</button>
       `).join('')}
     </div>
 
     ${filteredTracks.map((track) => `
-      <div style="margin-bottom:28px;">
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
-          <h2 style="margin:0; font-size:19px;">${track.name}</h2>
+      <div style="margin-bottom:24px;">
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+          <h2 style="margin:0; font-size:18px;">${track.icon} ${track.name}</h2>
           <span class="pill" style="background:${track.color}18; color:${track.color};">${track.badge}</span>
         </div>
-        <p style="margin:0 0 14px; font-size:14px; color:var(--ink-muted);">${track.description}</p>
+        <p style="margin:0 0 12px; font-size:13.5px; color:var(--ink-muted);">${track.description}</p>
         <div class="grid-2">
-          ${track.lessons.map((lesson) => {
+          ${track.lessons.map((lesson, idx) => {
             const isDone = completed.includes(lesson.id);
-            const unlocked = isLessonUnlocked(app, lesson);
+            const unlocked = isLessonUnlocked(app, lesson, track.lessons);
+            const gate = getLessonGateStatus(app, lesson);
+            const badgeHTML = isDone
+              ? gate.listeningFallbackOnly
+                ? '<span class="pill pill-amber">✓ ผ่านด้วยการฟัง (ยังไม่พูด)</span>'
+                : '<span class="pill pill-jade">✓ ผ่านด่านแล้ว</span>'
+              : unlocked
+              ? '<span class="pill pill-primary">▶ เปิดเรียนได้</span>'
+              : `<span class="pill">🔒 ผ่านบทที่ ${track.lessons[idx - 1].order} ก่อน</span>`;
+
             return `
               <div class="lesson-card ${isDone ? 'completed' : ''}" ${unlocked ? `data-open-lesson="${lesson.id}"` : 'data-locked-lesson="1"'} style="${!unlocked ? 'opacity:0.6; cursor:not-allowed;' : ''}">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                   <span class="pill">${lesson.level}</span>
-                  ${
-                    isDone
-                      ? '<span class="pill pill-jade">✓ ผ่านด่านแล้ว</span>'
-                      : unlocked
-                      ? `<span class="pill pill-primary">▶ เปิดเรียนได้ · บทที่ ${lesson.order}</span>`
-                      : `<span class="pill">🔒 ผ่านบทที่ ${lesson.order - 1} ก่อน</span>`
-                  }
+                  ${badgeHTML}
                 </div>
-                <div style="font-size:16.5px; font-weight:700;">${lesson.order}. ${lesson.title}</div>
-                <div style="font-size:13.5px; color:var(--ink-muted);">${lesson.subtitle}</div>
-                <div style="display:flex; gap:10px; font-size:12px; color:var(--ink-muted); margin-top:auto; padding-top:6px;">
-                  <span>📝 ${lesson.vocab.length} คำศัพท์</span>
+                <div style="font-size:16px; font-weight:700;">${lesson.order}. ${lesson.title}</div>
+                <div style="font-size:13px; color:var(--ink-muted);">${lesson.subtitle}</div>
+                <div style="display:flex; gap:10px; font-size:12px; color:var(--ink-muted); margin-top:auto; padding-top:4px;">
+                  <span>📝 ${lesson.vocab.length} ศัพท์</span>
                   <span>💬 ${lesson.dialogue.length} บทพูด</span>
-                  <span>🧩 ${lesson.builders.length} แบบฝึกประโยค</span>
+                  <span>🧩 ${lesson.builders.length} เรียงประโยค</span>
                 </div>
               </div>
             `;
@@ -177,103 +192,71 @@ function renderTrackBrowser(container, app) {
   });
 
   container.querySelectorAll('[data-open-lesson]').forEach((card) => {
-    card.addEventListener('click', () => {
-      setActiveLesson(card.dataset.openLesson, 'vocab');
-      renderCurriculumView(container, app);
-      window.scrollTo(0, 0);
-    });
+    card.addEventListener('click', () => app.openLesson(card.dataset.openLesson, 'vocab'));
   });
 
   container.querySelectorAll('[data-locked-lesson]').forEach((card) => {
     card.addEventListener('click', () => {
-      app.toast('ผ่านแบบทดสอบของบทก่อนหน้าเพื่อปลดล็อก หรือเปิดสวิตช์ "เปิดดูทุกบทอิสระ" ด้านบนครับ');
+      app.toast('ผ่านบทก่อนหน้าในหมวดนี้ก่อน หรือเปิดสวิตช์ "เปิดดูทุกบทอิสระ" ด้านบนครับ');
     });
   });
 }
 
 function renderLessonPlayer(container, app, lesson) {
   const isDone = (app.state.progress.completedLessons || []).includes(lesson.id);
-  const chk = getLessonCheck(app, lesson.id);
-  const buildersCount = chk.buildersPassed.length;
-  const buildersTotal = lesson.builders.length;
-  const spokenCount = chk.spokenLines.length;
-  const buildersOk = buildersCount >= buildersTotal;
-  const speakingOk = spokenCount >= 2 || chk.fallbackQuizPassed;
-  const ready = isDone || isLessonReadyToComplete(app, lesson);
+  const gate = getLessonGateStatus(app, lesson);
 
   container.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
-      <button class="btn btn-outline btn-sm" id="back-to-tracks">← กลับหน้ารวมบทเรียน</button>
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        ${isDone ? '<span class="pill pill-jade">✓ ผ่านบทเรียนนี้แล้ว</span>' : ''}
-        <button class="btn btn-jade btn-sm" id="complete-lesson-btn" ${!ready ? 'disabled title="ผ่านแบบฝึกเรียงประโยคครบและฝึกพูดอย่างน้อย 2 ประโยคก่อนครับ"' : ''}>
-          ${
-            isDone
-              ? '↻ เพิ่มคำศัพท์ลง SRS อีกครั้ง'
-              : ready
-              ? '✓ บันทึกผ่านบทเรียน & ปลดล็อกบทถัดไป'
-              : '🔒 ทำด่านฝึกด้านล่างให้ครบก่อนจบบท'
-          }
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+      <button class="btn btn-outline btn-sm" id="back-to-tracks">← รวมบทเรียน</button>
+      <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+        <span class="pill pill-primary">บทที่ ${lesson.order}</span>
+        ${
+          isDone
+            ? gate.listeningFallbackOnly
+              ? '<span class="pill pill-amber">✓ ผ่านด้วยการฟัง</span>'
+              : '<span class="pill pill-jade">✓ ผ่านแล้ว</span>'
+            : ''
+        }
+      </div>
+    </div>
+
+    <div class="card" style="padding:14px 16px; margin-bottom:12px;">
+      <h1 style="margin:0 0 3px; font-size:20px;">${lesson.title}</h1>
+      <div style="font-size:13.5px; color:var(--ink-muted); margin-bottom:10px;">${lesson.subtitle}</div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="pill ${gate.buildersOk ? 'pill-jade' : 'pill-amber'}" data-jump-tab="practice" style="border:none; cursor:pointer;">
+          ${gate.buildersOk ? '✓' : '○'} เรียงประโยค (${gate.buildersCount}/${gate.buildersTotal})
+        </button>
+        <button class="pill ${gate.spokenOk ? 'pill-jade' : gate.listeningFallbackOnly ? 'pill-indigo' : 'pill-amber'}" data-jump-tab="speak" style="border:none; cursor:pointer;">
+          ${gate.spokenOk ? '✓ ฝึกพูดครบ (2/2)' : gate.listeningFallbackOnly ? '🎧 ผ่านด้วยการฟัง (ยังไม่พูด)' : `○ ฝึกพูด (${gate.spokenCount}/2)`}
         </button>
       </div>
     </div>
 
-    <div class="card" style="margin-bottom:18px;">
-      <span class="pill pill-primary">บทที่ ${lesson.order} · ${lesson.level}</span>
-      <h1 style="margin:8px 0 4px; font-size:23px;">${lesson.title}</h1>
-      <p style="margin:0 0 12px; color:var(--ink-muted); font-size:14.5px;">${lesson.subtitle}</p>
-      <div style="display:flex; gap:8px; flex-wrap:wrap; padding-top:10px; border-top:1px dashed var(--border);">
-        <button class="pill ${buildersOk ? 'pill-jade' : 'pill-amber'}" data-jump-tab="practice" style="border:none; cursor:pointer;">
-          ${buildersOk ? '✓' : '○'} ด่านที่ 1: เรียงประโยคผ่าน (${buildersCount}/${buildersTotal})
-        </button>
-        <button class="pill ${speakingOk ? 'pill-jade' : 'pill-amber'}" data-jump-tab="speak" style="border:none; cursor:pointer;">
-          ${speakingOk ? '✓' : '○'} ด่านที่ 2: ฝึกพูดออกเสียง (${chk.fallbackQuizPassed ? 'ผ่านควิซฟังแล้ว' : `${Math.min(2, spokenCount)}/2 ประโยค`})
-        </button>
-      </div>
-    </div>
-
-    <div class="tabs" style="gap:6px;">
+    <div class="tabs tabs-scroll" style="gap:6px; margin-bottom:14px;">
       <button class="tab-btn ${lessonTab === 'vocab' ? 'active' : ''}" data-ltab="vocab" style="padding:7px 12px; font-size:13.5px;">1. คำศัพท์ (${lesson.vocab.length})</button>
-      <button class="tab-btn ${lessonTab === 'dialogue' ? 'active' : ''}" data-ltab="dialogue" style="padding:7px 12px; font-size:13.5px;">2. บทสนทนาจริง</button>
+      <button class="tab-btn ${lessonTab === 'dialogue' ? 'active' : ''}" data-ltab="dialogue" style="padding:7px 12px; font-size:13.5px;">2. บทสนทนา</button>
       <button class="tab-btn ${lessonTab === 'grammar' ? 'active' : ''}" data-ltab="grammar" style="padding:7px 12px; font-size:13.5px;">3. ไวยากรณ์</button>
-      <button class="tab-btn ${lessonTab === 'practice' ? 'active' : ''}" data-ltab="practice" style="padding:7px 12px; font-size:13.5px;">${buildersOk ? '✓ ' : ''}4. เรียงประโยค (${buildersCount}/${buildersTotal})</button>
-      <button class="tab-btn ${lessonTab === 'speak' ? 'active' : ''}" data-ltab="speak" style="padding:7px 12px; font-size:13.5px;">${speakingOk ? '✓ ' : ''}5. ฝึกพูด Shadowing</button>
+      <button class="tab-btn ${lessonTab === 'practice' ? 'active' : ''}" data-ltab="practice" style="padding:7px 12px; font-size:13.5px;">${gate.buildersOk ? '✓ ' : ''}4. เรียงประโยค</button>
+      <button class="tab-btn ${lessonTab === 'speak' ? 'active' : ''}" data-ltab="speak" style="padding:7px 12px; font-size:13.5px;">${gate.spokenOk ? '✓ ' : ''}5. ฝึกพูด</button>
     </div>
 
     <div id="lesson-step-body"></div>
   `;
 
+  container.querySelector('#back-to-tracks').addEventListener('click', () => {
+    speechEngine.cancelSequence();
+    setActiveLesson(null);
+    app.navigate('curriculum');
+  });
+
   container.querySelectorAll('[data-jump-tab]').forEach((btn) => {
     btn.addEventListener('click', () => goLessonTab(btn.dataset.jumpTab, app));
   });
 
-  container.querySelector('#back-to-tracks').addEventListener('click', () => {
-    speechEngine.cancelSequence();
-    activeLessonId = null;
-    renderCurriculumView(container, app);
-  });
-
-  container.querySelector('#complete-lesson-btn').addEventListener('click', () => {
-    const itemIds = getLessonItemIds(lesson);
-    const added = enrollLessonItemsInSRS(app.state, itemIds);
-    if (!app.state.progress.completedLessons.includes(lesson.id)) {
-      app.state.progress.completedLessons.push(lesson.id);
-      recordActivity(app.state, 'lessons', 1);
-    } else {
-      saveState(app.state);
-    }
-    app.updateSrsBadge();
-    app.toast(`บันทึกจบบทที่ ${lesson.order} แล้ว! เพิ่ม ${added} การ์ดใหม่เข้าคิวทบทวน SRS`);
-    renderCurriculumView(container, app);
-  });
-
   container.querySelectorAll('[data-ltab]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      speechEngine.cancelSequence();
-      isPlayingDialogue = false;
-      lessonTab = btn.dataset.ltab;
-      renderLessonPlayer(container, app, lesson);
-    });
+    btn.addEventListener('click', () => goLessonTab(btn.dataset.ltab, app));
   });
 
   const body = container.querySelector('#lesson-step-body');
@@ -284,11 +267,14 @@ function renderLessonPlayer(container, app, lesson) {
   else if (lessonTab === 'speak') renderSpeakingStep(body, app, lesson);
 }
 
-function renderPinyinAndThai(app, pinyin, thaiPhonetic) {
+function renderReadingAndHint(app, reading, hint) {
   const { showPinyin, showThaiPhonetic, toneColors } = app.state.settings;
+  const formatted = app.pack?.formatReadingHTML
+    ? app.pack.formatReadingHTML(reading, toneColors)
+    : formatTonePinyinHTML(reading, toneColors);
   return `
-    ${showPinyin ? `<div class="pinyin-line">${formatTonePinyinHTML(pinyin, toneColors)}</div>` : ''}
-    ${showThaiPhonetic && thaiPhonetic ? `<div class="thai-phonetic">เทียบเสียง: ${thaiPhonetic}</div>` : ''}
+    ${showPinyin && reading ? `<div class="pinyin-line">${formatted}</div>` : ''}
+    ${showThaiPhonetic && hint ? `<div class="thai-phonetic">เทียบเสียง: ${hint}</div>` : ''}
   `;
 }
 
@@ -299,13 +285,13 @@ function renderVocabStep(body, app, lesson) {
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">
             <div>
-              <div class="hanzi-md">${v.hanzi}</div>
-              ${renderPinyinAndThai(app, v.pinyin, v.thaiPhonetic)}
+              <div class="hanzi-md">${v.text}</div>
+              ${renderReadingAndHint(app, v.reading, v.pronunciationHint)}
             </div>
-            <button class="speak-btn" data-speak="${v.hanzi}">🔊 ฟัง</button>
+            <button class="speak-btn" data-speak="${v.text}">🔊 ฟัง</button>
           </div>
           <div class="meaning-line"><strong>${v.meaning}</strong></div>
-          <div class="cue-line">💡 ${v.cue}</div>
+          <div class="cue-line">💡 ${v.note}</div>
         </div>
       `).join('')}
     </div>
@@ -322,40 +308,40 @@ function renderVocabStep(body, app, lesson) {
 
 function renderDialogueStep(body, app, lesson) {
   body.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button class="btn btn-primary btn-sm" id="play-all-dialogue">
-          ${isPlayingDialogue ? '⏹ หยุดเล่นอัตโนมัติ' : '▶ ฟังทั้งบทสนทนารวดเดียว'}
+          ${isPlayingDialogue ? '⏹ หยุดเล่น' : '▶ ฟังทั้งบทสนทนา'}
         </button>
         <button class="btn btn-outline btn-sm" id="toggle-hide-meaning">
-          ${hideTranslationInDialogue ? '👁️ แสดงคำแปลไทย' : '🙈 ซ่อนคำแปลเพื่อฝึกฟัง'}
+          ${hideTranslationInDialogue ? '👁️ แสดงคำแปล' : '🙈 ซ่อนคำแปล'}
         </button>
       </div>
-      <span style="font-size:13px; color:var(--ink-muted);">เคล็ดลับ: กดฟังซ้ำ 2–3 รอบ แล้วลองปิดคำแปลและพินอินเพื่อทดสอบหู!</span>
     </div>
 
     ${lesson.dialogue.map((line, idx) => `
       <div class="dialogue-row ${line.speaker === 'B' ? 'speaker-b' : 'speaker-a'} ${speakingLineIdx === idx ? 'speaking-now' : ''}" data-line-idx="${idx}">
         <span class="speaker-tag">${line.role}</span>
         <div style="flex:1;">
-          <div class="hanzi-md" style="font-size:20px;">${line.hanzi}</div>
-          ${renderPinyinAndThai(app, line.pinyin, line.thaiPhonetic)}
+          <div class="hanzi-md" style="font-size:20px;">${line.text}</div>
+          ${renderReadingAndHint(app, line.reading, line.pronunciationHint)}
           ${!hideTranslationInDialogue ? `<div class="meaning-line" style="color:var(--ink-muted);">${line.meaning}</div>` : ''}
         </div>
         <button class="speak-btn" data-speak-line="${idx}">🔊 ฟัง</button>
       </div>
     `).join('')}
 
-    <div style="margin-top:20px; display:flex; justify-content:space-between;">
-      <button class="btn btn-outline" id="prev-to-vocab">← กลับไปคำศัพท์</button>
-      <button class="btn btn-primary" id="next-to-grammar">ต่อไป: สรุปไวยากรณ์ →</button>
+    <div style="margin-top:20px; display:flex; justify-content:space-between; gap:10px;">
+      <button class="btn btn-outline" id="prev-to-vocab">← คำศัพท์</button>
+      <button class="btn btn-primary" id="next-to-grammar">ต่อไป: ไวยากรณ์ →</button>
     </div>
   `;
 
   body.querySelectorAll('[data-speak-line]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.speakLine);
-      app.speak(lesson.dialogue[idx].hanzi);
+      const line = lesson.dialogue[idx];
+      app.speak(line.text, line.speaker === 'B' ? 1 : 0);
     });
   });
 
@@ -376,7 +362,10 @@ function renderDialogueStep(body, app, lesson) {
     speakingLineIdx = 0;
     renderDialogueStep(body, app, lesson);
 
-    const lines = lesson.dialogue.map((d) => d.hanzi);
+    const lines = lesson.dialogue.map((d) => ({
+      text: d.text,
+      speakerIndex: d.speaker === 'B' ? 1 : 0,
+    }));
     speechEngine.speakSequence(
       lines,
       { rate: app.state.settings.speechRate, voiceURI: app.state.settings.voiceURI },
@@ -401,28 +390,28 @@ function renderDialogueStep(body, app, lesson) {
 function renderGrammarStep(body, app, lesson) {
   body.innerHTML = `
     ${lesson.grammar.map((g, idx) => `
-      <div class="card" style="margin-bottom:16px;">
+      <div class="card" style="margin-bottom:14px;">
         <span class="pill pill-indigo">โครงสร้างที่ ${idx + 1}</span>
-        <h3 style="margin:8px 0 6px; font-size:18px; color:var(--primary);">${g.pattern}</h3>
-        <p style="margin:0 0 14px; font-size:14.5px;">${g.explanation}</p>
+        <h3 style="margin:8px 0 6px; font-size:17.5px; color:var(--primary);">${g.pattern}</h3>
+        <p style="margin:0 0 12px; font-size:14px;">${g.explanation}</p>
         <div style="display:flex; flex-direction:column; gap:8px;">
           ${g.examples.map((ex) => `
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 14px; background:var(--surface-soft); border-radius:10px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 13px; background:var(--surface-soft); border-radius:10px;">
               <div>
-                <div style="font-size:18px; font-weight:700;">${ex.hanzi}</div>
-                ${app.state.settings.showPinyin ? `<div style="font-size:14px;">${formatTonePinyinHTML(ex.pinyin, app.state.settings.toneColors)}</div>` : ''}
+                <div style="font-size:18px; font-weight:700;">${ex.text}</div>
+                ${app.state.settings.showPinyin ? `<div style="font-size:14px;">${formatTonePinyinHTML(ex.reading, app.state.settings.toneColors)}</div>` : ''}
                 <div style="font-size:13.5px; color:var(--ink-muted);">${ex.meaning}</div>
               </div>
-              <button class="speak-btn" data-speak="${ex.hanzi}">🔊 ฟัง</button>
+              <button class="speak-btn" data-speak="${ex.text}">🔊 ฟัง</button>
             </div>
           `).join('')}
         </div>
       </div>
     `).join('')}
 
-    <div style="margin-top:20px; display:flex; justify-content:space-between;">
-      <button class="btn btn-outline" id="prev-to-dialogue">← กลับไปบทสนทนา</button>
-      <button class="btn btn-primary" id="next-to-practice">ต่อไป: ฝึกประกอบประโยค →</button>
+    <div style="margin-top:20px; display:flex; justify-content:space-between; gap:10px;">
+      <button class="btn btn-outline" id="prev-to-dialogue">← บทสนทนา</button>
+      <button class="btn btn-primary" id="next-to-practice">ต่อไป: เรียงประโยค →</button>
     </div>
   `;
 
@@ -439,7 +428,6 @@ function shuffleGuaranteed(items) {
     const j = Math.floor(Math.random() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
-  // Guarantee shuffled order differs from original when length > 1
   if (arr.length > 1 && arr.every((x, i) => x.origIdx === i)) {
     [arr[0], arr[arr.length - 1]] = [arr[arr.length - 1], arr[0]];
   }
@@ -447,36 +435,39 @@ function shuffleGuaranteed(items) {
 }
 
 function renderPracticeStep(body, app, lesson) {
-  // Initialize shuffled token states once per lesson
+  const chk = getLessonCheck(app, lesson.id);
   lesson.builders.forEach((b, idx) => {
     if (!builderStates[idx]) {
       const indexed = b.tokens.map((text, i) => ({ text, origIdx: i }));
-      const shuffled = shuffleGuaranteed(indexed);
-      builderStates[idx] = { shuffled, picked: [], status: null, showHint: false };
+      builderStates[idx] = {
+        shuffled: shuffleGuaranteed(indexed),
+        picked: [],
+        status: chk.buildersPassed.includes(idx) ? 'ok' : null,
+        showHint: false,
+      };
     }
   });
 
   body.innerHTML = `
-    <div class="card-soft" style="margin-bottom:16px;">
-      <strong>🧩 ฝึกเรียงคำให้เป็นประโยคจีนที่ถูกต้อง (Active Recall)</strong>
-      <p style="margin:4px 0 0; font-size:14px; color:var(--ink-muted);">กดเลือกก้อนคำด้านล่างให้เรียงตามลำดับไวยากรณ์จีนตามความหมายภาษาไทยที่กำหนด</p>
+    <div style="font-size:13.5px; color:var(--ink-muted); margin-bottom:12px;">
+      🧩 เรียงคำให้ครบทั้ง <strong>${lesson.builders.length} ข้อ</strong> (ผ่านแล้ว ${chk.buildersPassed.length}/${lesson.builders.length})
     </div>
 
     ${lesson.builders.map((b, idx) => {
       const st = builderStates[idx];
       const pickedSet = new Set(st.picked);
       return `
-        <div class="card" style="margin-bottom:16px;">
+        <div class="card" style="margin-bottom:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span class="pill">ข้อที่ ${idx + 1}</span>
-            <button class="speak-btn" data-speak="${b.answer}">🔊 ฟังคำใบ้เสียง</button>
+            <span class="pill ${st.status === 'ok' ? 'pill-jade' : ''}">${st.status === 'ok' ? '✓ ผ่านแล้ว · ' : ''}ข้อที่ ${idx + 1}</span>
+            <button class="speak-btn" data-speak="${b.answer}">🔊 ฟังคำใบ้</button>
           </div>
-          <div style="font-size:16.5px; font-weight:700; margin-top:8px;">"${b.meaning}"</div>
+          <div style="font-size:16px; font-weight:700; margin-top:8px;">"${b.meaning}"</div>
 
           <div class="token-tray" data-tray="${idx}">
             ${
               st.picked.length === 0
-                ? '<span style="color:var(--ink-muted); font-size:13.5px; align-self:center;">กดเลือกคำด้านล่างเพื่อนำมาเรียงตรงนี้...</span>'
+                ? '<span style="color:var(--ink-muted); font-size:13.5px; align-self:center;">แตะเลือกคำด้านล่างเพื่อเรียงประโยค...</span>'
                 : st.picked.map((sIdx) => `<button class="token-chip selected" data-unpick="${idx}:${sIdx}">${st.shuffled[sIdx].text}</button>`).join('')
             }
           </div>
@@ -489,7 +480,7 @@ function renderPracticeStep(body, app, lesson) {
 
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <button class="btn btn-primary btn-sm" data-check-builder="${idx}" ${st.picked.length === 0 ? 'disabled' : ''}>ตรวจคำตอบ</button>
-            <button class="btn btn-outline btn-sm" data-reset-builder="${idx}">ล้างคำตอบ</button>
+            <button class="btn btn-outline btn-sm" data-reset-builder="${idx}">ล้าง</button>
             ${st.status === 'err' && !st.showHint ? `<button class="btn btn-soft btn-sm" data-hint-builder="${idx}">💡 ดูเฉลย</button>` : ''}
           </div>
 
@@ -497,23 +488,22 @@ function renderPracticeStep(body, app, lesson) {
             st.status === 'ok'
               ? `<div class="feedback-ok" style="margin-top:10px;">✓ ถูกต้องยอดเยี่ยม! "${b.answer}"</div>`
               : st.status === 'err'
-              ? `<div class="feedback-err" style="margin-top:10px;">✗ ยังไม่ตรงลำดับครับ ลองกดที่คำสีแดงเพื่อเอาออกแล้วจัดลำดับใหม่ดูนะครับ${st.showHint ? ` — เฉลย: <strong>${b.answer}</strong>` : ''}</div>`
+              ? `<div class="feedback-err" style="margin-top:10px;">✗ ยังไม่ตรงลำดับครับ ลองแตะคำสีแดงเพื่อเอาออกแล้วเรียงใหม่${st.showHint ? ` — เฉลย: <strong>${b.answer}</strong>` : ''}</div>`
               : ''
           }
         </div>
       `;
     }).join('')}
 
-    <div style="margin-top:20px; display:flex; justify-content:space-between;">
-      <button class="btn btn-outline" id="prev-to-grammar">← กลับไปไวยากรณ์</button>
-      <button class="btn btn-primary" id="next-to-speak">ต่อไป: ฝึกพูด Shadowing & Roleplay →</button>
+    <div style="margin-top:20px; display:flex; justify-content:space-between; gap:10px;">
+      <button class="btn btn-outline" id="prev-to-grammar">← ไวยากรณ์</button>
+      <button class="btn btn-primary" id="next-to-speak">ต่อไป: ฝึกพูด Shadowing →</button>
     </div>
   `;
 
   body.querySelectorAll('[data-speak]').forEach((btn) => {
     btn.addEventListener('click', () => app.speak(btn.dataset.speak));
   });
-
   body.querySelectorAll('[data-pick]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const [bIdx, sIdx] = btn.dataset.pick.split(':').map(Number);
@@ -522,7 +512,6 @@ function renderPracticeStep(body, app, lesson) {
       renderPracticeStep(body, app, lesson);
     });
   });
-
   body.querySelectorAll('[data-unpick]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const [bIdx, sIdx] = btn.dataset.unpick.split(':').map(Number);
@@ -531,7 +520,6 @@ function renderPracticeStep(body, app, lesson) {
       renderPracticeStep(body, app, lesson);
     });
   });
-
   body.querySelectorAll('[data-reset-builder]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const bIdx = Number(btn.dataset.resetBuilder);
@@ -540,7 +528,6 @@ function renderPracticeStep(body, app, lesson) {
       renderPracticeStep(body, app, lesson);
     });
   });
-
   body.querySelectorAll('[data-hint-builder]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const bIdx = Number(btn.dataset.hintBuilder);
@@ -548,7 +535,6 @@ function renderPracticeStep(body, app, lesson) {
       renderPracticeStep(body, app, lesson);
     });
   });
-
   body.querySelectorAll('[data-check-builder]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const bIdx = Number(btn.dataset.checkBuilder);
@@ -559,11 +545,8 @@ function renderPracticeStep(body, app, lesson) {
       playFeedbackChime(isRight);
       if (isRight) {
         app.speak(lesson.builders[bIdx].answer);
-        const chk = getLessonCheck(app, lesson.id);
-        if (!chk.buildersPassed.includes(bIdx)) {
-          chk.buildersPassed.push(bIdx);
-          saveState(app.state);
-        }
+        if (!chk.buildersPassed.includes(bIdx)) chk.buildersPassed.push(bIdx);
+        recordActivity(app.state, 'practice', 1, { countsForStreak: true });
         renderCurriculumView(document.getElementById('app-content'), app);
         return;
       }
@@ -577,10 +560,8 @@ function renderPracticeStep(body, app, lesson) {
 
 function renderSpeakingStep(body, app, lesson) {
   const canRecognize = speechEngine.supportsRecognition();
-  const nextLesson = ALL_LESSONS.find((l) => l.order === lesson.order + 1) || null;
   const isDone = (app.state.progress.completedLessons || []).includes(lesson.id);
-  const chk = getLessonCheck(app, lesson.id);
-  const ready = isDone || isLessonReadyToComplete(app, lesson);
+  const gate = getLessonGateStatus(app, lesson);
 
   if (fallbackQuiz && fallbackQuiz.lessonId === lesson.id) {
     renderLessonFallbackQuiz(body, app, lesson);
@@ -588,63 +569,80 @@ function renderSpeakingStep(body, app, lesson) {
   }
 
   body.innerHTML = `
-    <div class="card-soft" style="margin-bottom:16px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-      <div style="flex:1; min-width:260px;">
-        <strong>🎙️ ห้องฝึกพูด Shadowing & Roleplay (ด่านผ่านบท: พูดอย่างน้อย 2 ประโยค)</strong>
-        <p style="margin:5px 0 0; font-size:14px; color:var(--ink-muted);">
-          1) กด <strong>🔊 ฟังต้นฉบับ</strong> → 2) กด <strong>🔴 อัดเสียงตัวเอง</strong> หรือ <strong>🎤 ตรวจเสียงพูด</strong> ให้ครบอย่างน้อย <strong>2 ประโยค</strong> (ตอนนี้ ${chk.spokenLines.length}/2)
-        </p>
+    <div class="card-soft" style="margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+      <div style="flex:1; min-width:240px;">
+        <strong>🎙️ ด่านฝึกพูดออกเสียง (เป้าหมาย: พูดชัดอย่างน้อย 2 ประโยค)</strong>
+        <div style="font-size:13.5px; color:var(--ink-muted); margin-top:3px;">
+          กด <strong>🔴 อัดเสียงตัวเอง</strong> → ฟังเทียบต้นฉบับแล้วกดยืนยันว่าพูดชัด หรือกด <strong>🎤 ตรวจเสียง</strong> (ตอนนี้ ${gate.spokenCount}/2 ประโยค)
+        </div>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button class="btn ${roleplayMode ? 'btn-primary' : 'btn-outline'} btn-sm" id="toggle-roleplay">
-          ${roleplayMode ? '🎭 ปิดโหมดสวมบทบาท' : '🎭 โหมดสวมบทบาท (ซ่อนฝั่งคุณ)'}
+          ${roleplayMode ? '🎭 ปิดสวมบทบาท' : '🎭 สวมบทบาท (ซ่อนฝั่งคุณ)'}
         </button>
-        <button class="btn btn-outline btn-sm" id="start-fallback-quiz">🎧 ไม่มีไมค์? ทำควิซฟัง 3 ข้อแทน</button>
+        <button class="btn btn-outline btn-sm" id="start-fallback-quiz">🎧 ไม่มีไมค์? ควิซฟังแทน</button>
       </div>
     </div>
 
     ${lesson.dialogue.map((line, idx) => {
       const isRec = recordingLineIdx === idx;
       const isListening = listeningLineIdx === idx;
-      const recUrl = recordedAudioUrls[idx];
+      const clip = recordedClips[idx];
       const evalRes = recognitionResult[idx];
-      const isUserRole = line.role.includes('คุณ');
-      const blurClass = roleplayMode && isUserRole ? 'roleplay-hidden' : '';
+      const isUserRole = line.learnerTurn;
+      const isRevealed = revealedRoleplayLines.has(idx);
+      const blurClass = roleplayMode && isUserRole ? `roleplay-hidden ${isRevealed ? 'revealed' : ''}` : '';
+      const lineSpokenDone = gate.chk.spokenLines.includes(idx);
+
       return `
-        <div class="card" style="margin-bottom:14px; ${isUserRole ? 'border-left:4px solid var(--primary);' : ''}">
+        <div class="card" style="margin-bottom:12px; ${isUserRole ? 'border-left:4px solid var(--primary);' : ''} ${lineSpokenDone ? 'border-color:#86EFAC;' : ''}">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-            <span class="pill ${isUserRole ? 'pill-primary' : 'pill-indigo'}">
-              ${isUserRole ? '🎯 ตาคุณพูด · ' : ''}${line.role} (ประโยคที่ ${idx + 1})
+            <span class="pill ${lineSpokenDone ? 'pill-jade' : isUserRole ? 'pill-primary' : 'pill-indigo'}">
+              ${lineSpokenDone ? '✓ พูดผ่านแล้ว · ' : isUserRole ? '🎯 ตาคุณพูด · ' : ''}${line.role} (#${idx + 1})
             </span>
             <button class="speak-btn" data-speak-s="${idx}">🔊 ฟังต้นฉบับ</button>
           </div>
-          <div class="${blurClass}" title="${blurClass ? 'ชี้เมาส์หรือแตะเพื่อแอบดูเฉลย' : ''}">
-            <div class="hanzi-md" style="margin-top:8px; font-size:21px;">${line.hanzi}</div>
-            ${renderPinyinAndThai(app, line.pinyin, line.thaiPhonetic)}
+
+          <div class="${blurClass}" ${blurClass ? `data-peek-roleplay="${idx}"` : ''}>
+            <div class="hanzi-md" style="margin-top:8px; font-size:20px;">${line.text}</div>
+            ${renderReadingAndHint(app, line.reading, line.pronunciationHint)}
           </div>
-          <div style="font-size:14.5px; color:var(--ink); font-weight:${isUserRole && roleplayMode ? '700' : '400'}; margin-top:4px;">
-            ${line.meaning} ${blurClass ? '<span style="font-size:12px; color:var(--ink-muted); font-weight:400;">(ชี้ที่ข้อความเบลอเพื่อแอบดูคำจีน)</span>' : ''}
+          <div style="font-size:14px; color:var(--ink); font-weight:${isUserRole && roleplayMode ? '700' : '400'}; margin-top:4px;">
+            ${line.meaning}
+            ${blurClass ? `<span style="font-size:12px; color:var(--primary); font-weight:600;"> (${isRevealed ? 'แตะข้อความเพื่อซ่อนอีกครั้ง' : 'แตะที่ข้อความเบลอเพื่อแอบดู'})</span>` : ''}
           </div>
 
           <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
             <button class="btn ${isRec ? 'btn-primary pulse-recording' : 'btn-outline'} btn-sm" data-record-line="${idx}">
-              ${isRec ? '⏹ หยุดอัดเสียง' : '🔴 อัดเสียงตัวเอง (Shadowing)'}
+              ${isRec ? '⏹ หยุดอัดเสียง' : '🔴 อัดเสียงตัวเอง'}
             </button>
             ${
               canRecognize
                 ? `<button class="btn ${isListening ? 'btn-primary pulse-recording' : 'btn-soft'} btn-sm" data-eval-line="${idx}">
-                    ${isListening ? '🎧 กำลังฟัง... พูดจีนเลย! (กดหยุด)' : '🎤 ฝึกพูดให้ระบบตรวจ (zh-CN)'}
+                    ${isListening ? '🎧 กำลังฟัง... พูดเลย!' : '🎤 ตรวจเสียง (คำแนะนำ)'}
                   </button>`
                 : ''
             }
           </div>
 
           ${
-            recUrl
+            clip
               ? `
-            <div class="speech-box" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-              <span style="font-size:13px; font-weight:600;">เสียงที่คุณอัดไว้:</span>
-              <audio controls src="${recUrl}" style="height:34px;"></audio>
+            <div class="speech-box">
+              ${
+                !clip.hasVoice
+                  ? `<div class="feedback-warn" style="font-size:13px;">⚠ ไม่ได้ยินเสียงพูดในคลิปที่อัดครับ ลองพูดให้ดังขึ้นใกล้ไมค์แล้วอัดใหม่นะครับ</div>`
+                  : `
+                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                  <audio controls src="${clip.url}" style="height:34px; flex:1; min-width:190px;"></audio>
+                  ${
+                    lineSpokenDone
+                      ? '<span class="pill pill-jade">✓ ยืนยันว่าพูดชัดแล้ว</span>'
+                      : `<button class="btn btn-jade btn-sm" data-confirm-spoken="${idx}">✓ ฟังเสียงตัวเองแล้ว ฉันพูดชัดได้</button>`
+                  }
+                </div>
+              `
+              }
             </div>
           `
               : ''
@@ -653,13 +651,11 @@ function renderSpeakingStep(body, app, lesson) {
           ${
             evalRes
               ? `
-            <div class="${evalRes.score >= 70 ? 'feedback-ok' : evalRes.score >= 40 ? 'feedback-warn' : 'feedback-err'}" style="margin-top:10px; font-size:13.5px;">
+            <div class="${evalRes.score >= 70 ? 'feedback-ok' : evalRes.score >= 40 ? 'feedback-warn' : 'feedback-err'}" style="margin-top:10px; font-size:13px;">
               ${
                 evalRes.error
                   ? evalRes.error
-                  : `ระบบได้ยินคุณพูดว่า: "<strong>${evalRes.spoken}</strong>" — ความตรง ${evalRes.score}% ${
-                      evalRes.score >= 75 ? '🎉 ชัดเจนมาก!' : '💪 ลองฟังต้นฉบับเน้นวรรณยุกต์แล้วพูดใหม่อีกครั้งนะครับ'
-                    }`
+                  : `ระบบได้ยินว่า: "<strong>${evalRes.spoken}</strong>" (เทียบคำตรง ${evalRes.score}% — ใช้เป็นคำแนะนำควบคู่กับฟังเสียงตัวเองนะครับ)`
               }
             </div>
           `
@@ -669,31 +665,46 @@ function renderSpeakingStep(body, app, lesson) {
       `;
     }).join('')}
 
-    <div class="card" style="background:${ready ? 'var(--jade-soft)' : '#FFFDF9'}; border-color:${ready ? '#B7E1CE' : '#E5C7A8'}; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:20px;">
+    <div class="card" style="background:${gate.ready ? 'var(--jade-soft)' : '#FFFDF9'}; border-color:${gate.ready ? '#B7E1CE' : '#E5C7A8'}; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:18px;">
       <div>
-        <strong style="color:${ready ? 'var(--jade)' : 'var(--ink)'}; font-size:16px;">
-          ${ready ? '🎉 ผ่านด่านทดสอบของบทนี้ครบแล้ว!' : '🎯 เหลือเงื่อนไขก่อนผ่านบทเรียนนี้:'}
-        </strong>
-        <div style="font-size:13.5px; color:var(--ink-muted);">
+        <strong style="color:${gate.ready ? 'var(--jade)' : 'var(--ink)'}; font-size:16px;">
           ${
-            ready
-              ? 'กดบันทึกเพื่อส่งคำศัพท์ + ประโยคเข้าคิวทบทวนระยะยาว (SRS) และปลดล็อกบทถัดไปทันที'
-              : `เรียงประโยคถูก ${chk.buildersPassed.length}/${lesson.builders.length} ข้อ · ฝึกพูด ${chk.fallbackQuizPassed ? 'ผ่านควิซฟังแล้ว' : `${Math.min(2, chk.spokenLines.length)}/2 ประโยค`}`
+            gate.ready
+              ? gate.listeningFallbackOnly
+                ? '🎧 ผ่านเงื่อนไขด้วยการฟัง (ยังไม่ได้ฝึกพูด)'
+                : '🎉 ผ่านครบทุกด่านของบทนี้แล้ว!'
+              : '🎯 เงื่อนไขก่อนบันทึกผ่านบทนี้:'
           }
+        </strong>
+        <div style="font-size:13.5px; color:var(--ink-muted); margin-top:2px;">
+          เรียงประโยค ${gate.buildersCount}/${gate.buildersTotal} ข้อ · ฝึกพูด ${gate.spokenCount}/2 ประโยค ${gate.listeningFallbackOnly ? '(ผ่านด้วยควิซฟังแทน)' : ''}
         </div>
       </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn btn-jade" id="finish-lesson-bottom" ${!ready ? 'disabled' : ''}>
-          ${isDone ? '↻ เพิ่มคำศัพท์ลง SRS อีกครั้ง' : ready ? '✓ บันทึกผ่านบท & เพิ่มเข้า SRS' : '🔒 ทำด่านฝึกให้ครบก่อน'}
-        </button>
-        ${nextLesson && (isDone || app.state.settings.freeExplore) ? `<button class="btn btn-outline" id="go-next-lesson-btn">บทถัดไป: ${nextLesson.order}. ${nextLesson.title} →</button>` : ''}
-      </div>
+      <button class="btn btn-jade" id="finish-lesson-bottom" ${!gate.ready ? 'disabled' : ''}>
+        ${
+          isDone
+            ? '↻ อัปเดตการ์ด SRS ของบทนี้'
+            : gate.ready
+            ? '✓ บันทึกผ่านบทเรียน & เพิ่มเข้า SRS'
+            : '🔒 ทำด่านฝึกให้ครบก่อน'
+        }
+      </button>
     </div>
   `;
 
   body.querySelector('#toggle-roleplay')?.addEventListener('click', () => {
     roleplayMode = !roleplayMode;
+    revealedRoleplayLines = new Set();
     renderSpeakingStep(body, app, lesson);
+  });
+
+  body.querySelectorAll('[data-peek-roleplay]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const idx = Number(el.dataset.peekRoleplay);
+      if (revealedRoleplayLines.has(idx)) revealedRoleplayLines.delete(idx);
+      else revealedRoleplayLines.add(idx);
+      renderSpeakingStep(body, app, lesson);
+    });
   });
 
   body.querySelector('#start-fallback-quiz')?.addEventListener('click', () => {
@@ -704,11 +715,11 @@ function renderSpeakingStep(body, app, lesson) {
       questions: lines.map((l) => {
         const wrong = allMeanings.filter((m) => m !== l.meaning).sort(() => Math.random() - 0.5).slice(0, 2);
         return {
-          speakText: l.hanzi,
+          speakText: l.text,
           answer: l.meaning,
           choices: [l.meaning, ...wrong].sort(() => Math.random() - 0.5),
-          hanzi: l.hanzi,
-          pinyin: l.pinyin,
+          text: l.text,
+          reading: l.reading,
         };
       }),
       index: 0,
@@ -721,22 +732,20 @@ function renderSpeakingStep(body, app, lesson) {
   });
 
   body.querySelectorAll('[data-speak-s]').forEach((btn) => {
-    btn.addEventListener('click', () => app.speak(lesson.dialogue[Number(btn.dataset.speakS)].hanzi));
+    btn.addEventListener('click', () => {
+      const line = lesson.dialogue[Number(btn.dataset.speakS)];
+      app.speak(line.text, line.speaker === 'B' ? 1 : 0);
+    });
   });
 
   body.querySelectorAll('[data-record-line]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const idx = Number(btn.dataset.recordLine);
       if (recordingLineIdx === idx) {
-        const url = await speechEngine.stopRecording();
+        const { url, hasVoice } = await speechEngine.stopRecording();
         recordingLineIdx = -1;
-        if (url) {
-          recordedAudioUrls[idx] = url;
-          app.state.progress.speakingPractices = (app.state.progress.speakingPractices || 0) + 1;
-          if (!chk.spokenLines.includes(idx)) chk.spokenLines.push(idx);
-          recordActivity(app.state, 'speaking', 1);
-        }
-        renderCurriculumView(document.getElementById('app-content'), app);
+        recordedClips[idx] = { url, hasVoice, confirmed: false };
+        renderSpeakingStep(body, app, lesson);
       } else {
         try {
           if (recordingLineIdx !== -1) await speechEngine.stopRecording();
@@ -750,6 +759,18 @@ function renderSpeakingStep(body, app, lesson) {
     });
   });
 
+  // Explicit learner self-confirmation after recording & listening back
+  body.querySelectorAll('[data-confirm-spoken]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.confirmSpoken);
+      if (!gate.chk.spokenLines.includes(idx)) gate.chk.spokenLines.push(idx);
+      app.state.progress.speakingPractices = (app.state.progress.speakingPractices || 0) + 1;
+      recordActivity(app.state, 'speaking', 1, { countsForStreak: true });
+      playFeedbackChime(true);
+      renderCurriculumView(document.getElementById('app-content'), app);
+    });
+  });
+
   body.querySelectorAll('[data-eval-line]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.evalLine);
@@ -760,7 +781,7 @@ function renderSpeakingStep(body, app, lesson) {
         return;
       }
 
-      const expected = lesson.dialogue[idx].hanzi;
+      const expected = lesson.dialogue[idx].text;
       listeningLineIdx = idx;
       renderSpeakingStep(body, app, lesson);
 
@@ -774,9 +795,11 @@ function renderSpeakingStep(body, app, lesson) {
           listeningLineIdx = -1;
           recognitionResult[idx] = best;
           app.state.progress.speakingPractices = (app.state.progress.speakingPractices || 0) + 1;
-          if (best.score >= 50 && !chk.spokenLines.includes(idx)) chk.spokenLines.push(idx);
-          recordActivity(app.state, 'speaking', 1);
-          playFeedbackChime(best.score >= 70);
+          if (best.score >= 60 && !gate.chk.spokenLines.includes(idx)) {
+            gate.chk.spokenLines.push(idx);
+          }
+          recordActivity(app.state, 'speaking', 1, { countsForStreak: true });
+          playFeedbackChime(best.score >= 60);
           renderCurriculumView(document.getElementById('app-content'), app);
         },
         onError: (msg) => {
@@ -795,15 +818,72 @@ function renderSpeakingStep(body, app, lesson) {
   });
 
   body.querySelector('#finish-lesson-bottom').addEventListener('click', () => {
-    document.getElementById('complete-lesson-btn')?.click();
-  });
-
-  body.querySelector('#go-next-lesson-btn')?.addEventListener('click', () => {
-    if (nextLesson) {
-      setActiveLesson(nextLesson.id, 'vocab');
-      renderCurriculumView(document.getElementById('app-content'), app);
-      window.scrollTo(0, 0);
+    const itemIds = getLessonItemIds(lesson);
+    const added = enrollLessonItemsInSRS(app.state, itemIds);
+    if (!app.state.progress.completedLessons.includes(lesson.id)) {
+      app.state.progress.completedLessons.push(lesson.id);
+      recordActivity(app.state, 'lessons', 1, { countsForStreak: true });
+    } else {
+      saveState(app.state);
     }
+    app.updateSrsBadge();
+    playFeedbackChime(true);
+    celebrationSummary = {
+      lessonId: lesson.id,
+      addedSrs: added,
+      totalVocab: lesson.vocab.length,
+      spokenCount: gate.spokenCount,
+      listeningFallbackOnly: gate.listeningFallbackOnly,
+    };
+    renderCurriculumView(document.getElementById('app-content'), app);
+    window.scrollTo(0, 0);
+  });
+}
+
+function renderCelebrationView(container, app, lesson, summary) {
+  const nextLesson = ALL_LESSONS.find((l) => l.order === lesson.order + 1) || null;
+  container.innerHTML = `
+    <div class="celebration-card">
+      <div style="font-size:52px;">🎉</div>
+      <h1 style="margin:8px 0 4px; color:var(--jade); font-size:24px;">ยินดีด้วย! จบบทที่ ${lesson.order} แล้ว</h1>
+      <div style="font-size:16px; font-weight:600; margin-bottom:14px;">${lesson.title}</div>
+
+      ${
+        summary.listeningFallbackOnly
+          ? `<div class="feedback-warn" style="margin-bottom:14px; font-size:13.5px;">🎧 บทนี้ผ่านด้วยควิซฟัง (ยังไม่ได้ฝึกพูดจริง) — เมื่อมีไมค์ว่างๆ แนะนำกลับมาฝึกออกเสียงซ้ำนะครับ!</div>`
+          : ''
+      }
+
+      <div class="grid-3" style="margin:16px 0;">
+        <div class="stat-card">
+          <div class="stat-label">คำศัพท์ในบท</div>
+          <div class="stat-value" style="font-size:22px;">${summary.totalVocab} คำ</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">การ์ดใหม่เข้า SRS</div>
+          <div class="stat-value" style="font-size:22px; color:var(--primary);">+${summary.addedSrs} ใบ</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">ฝึกพูดในบทนี้</div>
+          <div class="stat-value" style="font-size:22px; color:var(--jade);">${summary.spokenCount} ประโยค</div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap; margin-top:18px;">
+        ${nextLesson ? `<button class="btn btn-primary" id="cel-next-lesson">▶ ไปต่อบทที่ ${nextLesson.order}: ${nextLesson.title} →</button>` : ''}
+        <button class="btn btn-jade" id="cel-go-srs">🧠 ทบทวน SRS ทันที</button>
+        <button class="btn btn-outline" id="cel-back-tracks">กลับหน้ารวมบทเรียน</button>
+      </div>
+    </div>
+  `;
+
+  container.querySelector('#cel-next-lesson')?.addEventListener('click', () => {
+    if (nextLesson) app.openLesson(nextLesson.id, 'vocab');
+  });
+  container.querySelector('#cel-go-srs').addEventListener('click', () => app.navigate('srs'));
+  container.querySelector('#cel-back-tracks').addEventListener('click', () => {
+    setActiveLesson(null);
+    app.navigate('curriculum');
   });
 }
 
@@ -814,16 +894,14 @@ function renderLessonFallbackQuiz(body, app, lesson) {
     if (passed) {
       const chk = getLessonCheck(app, lesson.id);
       chk.fallbackQuizPassed = true;
-      saveState(app.state);
+      recordActivity(app.state, 'practice', 1, { countsForStreak: true });
     }
     body.innerHTML = `
       <div class="srs-card">
-        <div style="font-size:42px;">${passed ? '🎉' : '💪'}</div>
+        <div style="font-size:42px;">${passed ? '🎧' : '💪'}</div>
         <h2 style="margin:8px 0;">คุณฟังถูก ${fq.score} / ${fq.questions.length} ข้อ</h2>
-        <p style="color:var(--ink-muted);">${passed ? 'ผ่านด่านฟังสำรองเรียบร้อยแล้ว! กลับไปกดบันทึกจบบทเรียนได้เลย' : 'ต้องถูกอย่างน้อย 2/3 ข้อ ลองฟังใหม่อีกครั้งนะครับ'}</p>
-        <div style="display:flex; justify-content:center; gap:10px; margin-top:14px;">
-          <button class="btn btn-primary" id="fq-done">กลับไปหน้าบทเรียน</button>
-        </div>
+        <p style="color:var(--ink-muted);">${passed ? 'ผ่านด่านฟังสำรองเรียบร้อย! (ระบบจะติดป้ายว่าผ่านด้วยการฟัง เพื่อเตือนให้กลับมาฝึกพูดเมื่อสะดวกครับ)' : 'ต้องถูกอย่างน้อย 2/3 ข้อ ลองฟังใหม่อีกครั้งนะครับ'}</p>
+        <button class="btn btn-primary" id="fq-done" style="margin-top:12px;">กลับไปหน้าบทเรียน</button>
       </div>
     `;
     body.querySelector('#fq-done').addEventListener('click', () => {
@@ -837,11 +915,11 @@ function renderLessonFallbackQuiz(body, app, lesson) {
   body.innerHTML = `
     <div class="srs-card">
       <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
-        <span class="pill">ควิซฟังจบบท · ข้อ ${fq.index + 1}/${fq.questions.length}</span>
-        <span class="pill pill-jade">ถูกแล้ว ${fq.score} (เกณฑ์ 2/3)</span>
+        <span class="pill">ควิซฟังสำรอง · ข้อ ${fq.index + 1}/${fq.questions.length}</span>
+        <span class="pill pill-jade">ถูก ${fq.score} (เกณฑ์ 2/3)</span>
       </div>
-      <p style="color:var(--ink-muted);">กดฟังประโยคจากบทเรียน แล้วเลือกความหมายที่ถูกต้อง:</p>
-      <button class="btn btn-primary" id="fq-play" style="margin:8px 0 16px;">🔊 ฟังประโยคนี้</button>
+      <p style="color:var(--ink-muted);">ฟังประโยคจากบทเรียน แล้วเลือกความหมายที่ถูกต้อง:</p>
+      <button class="btn btn-primary" id="fq-play" style="margin:8px 0 14px;">🔊 ฟังประโยคนี้</button>
       <div style="display:flex; flex-direction:column; gap:8px;">
         ${q.choices.map((c) => {
           let cls = 'btn btn-outline';
@@ -856,7 +934,7 @@ function renderLessonFallbackQuiz(body, app, lesson) {
         fq.answered
           ? `
         <div class="${fq.answered === q.answer ? 'feedback-ok' : 'feedback-err'}" style="margin-top:14px;">
-          ${q.hanzi} (${q.pinyin})
+          ${q.text} (${q.reading})
         </div>
         <button class="btn btn-primary" id="fq-next" style="margin-top:10px;">${fq.index + 1 < fq.questions.length ? 'ข้อถัดไป →' : 'ดูผลคะแนน'}</button>
       `
