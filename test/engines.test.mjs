@@ -121,12 +121,30 @@ test('Curriculum contains 20 valid lessons across 4 tracks with intact builders 
   }
 });
 
-test('Pinyin reference data and Hanzi radicals are complete', () => {
-  const totalInitials = PINYIN_INITIAL_GROUPS.reduce((sum, g) => sum + g.items.length, 0);
-  assert.equal(totalInitials, 23);
+test('Pinyin reference data and Hanzi radicals are complete and linguistically aligned', () => {
+  const allInitials = PINYIN_INITIAL_GROUPS.flatMap((g) => g.items);
+  assert.equal(allInitials.length, 23);
+  for (const it of allInitials) {
+    assert.ok(it.speakWord && it.speakPinyin && it.speakMeaning, `Missing speak fields for ${it.sym}`);
+    assert.ok(
+      normalizePinyin(it.speakPinyin).startsWith(it.sym),
+      `Initial ${it.sym} speakPinyin "${it.speakPinyin}" does not start with "${it.sym}"`
+    );
+  }
   assert.equal(MANDARIN_TONES.length, 5);
   assert.equal(TONE_PAIRS.length, 20);
+  // Every Tone Pair label (e.g. "1+2") matches the detected tones of its 2 syllables
+  for (const tp of TONE_PAIRS) {
+    const syls = splitPinyinSyllables(tp.pinyin);
+    assert.equal(syls.length, 2, `Tone pair ${tp.hanzi} (${tp.pinyin}) should have 2 syllables`);
+    const detected = `${detectSyllableTone(syls[0])}+${detectSyllableTone(syls[1])}`;
+    assert.equal(detected, tp.pair, `Tone pair mismatch for ${tp.hanzi}: expected ${tp.pair}, got ${detected}`);
+  }
   assert.ok(CONTRAST_DRILLS.length >= 8);
+  for (const cd of CONTRAST_DRILLS) {
+    assert.ok(cd.a.speakWord && cd.b.speakWord);
+    assert.ok(cd.tip.includes(cd.a.speakWord) && cd.tip.includes(cd.b.speakWord), `Tip mismatch in ${cd.id}`);
+  }
   assert.equal(HANZI_RADICALS.length, 20);
 });
 

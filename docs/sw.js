@@ -1,5 +1,5 @@
 // Lightweight Network-First Service Worker for PWA & Offline Study Support
-const CACHE_NAME = 'zhongwen-path-v3';
+const CACHE_NAME = 'zhongwen-path-v4';
 const CORE_ASSETS = [
   './',
   './index.html',

@@ -411,11 +411,11 @@ function renderInitialsTab(body, container, app) {
             <div class="pinyin-tile ${sel.sym === item.sym ? 'active-tile' : ''}" data-pick-initial="${item.sym}">
               <div style="display:flex; justify-content:space-between; align-items:center;">
                 <span class="pinyin-sym">${item.sym}</span>
-                <span style="font-size:20px; font-weight:700;">${item.sample}</span>
+                <span style="font-size:19px; font-weight:700;">${item.speakWord}</span>
               </div>
               <div style="font-size:13px; font-weight:600; margin-top:4px;">≈ ${item.thai}</div>
               <div style="font-size:12.5px; color:var(--ink-muted); margin-top:2px;">
-                ${item.speakWord} (${formatTonePinyinHTML(item.speakPinyin, app.state.settings.toneColors)})
+                ${formatTonePinyinHTML(item.speakPinyin, app.state.settings.toneColors)} · ${item.speakMeaning}
               </div>
             </div>
           `).join('')}
@@ -496,9 +496,12 @@ function renderFinalsTab(body, container, app) {
             <div class="pinyin-tile ${sel.sym === item.sym ? 'active-tile' : ''}" data-pick-final="${item.sym}">
               <div style="display:flex; justify-content:space-between; align-items:center;">
                 <span class="pinyin-sym">${item.sym}</span>
-                <span style="font-size:20px; font-weight:700;">${item.speakWord}</span>
+                <span style="font-size:19px; font-weight:700;">${item.speakWord}</span>
               </div>
-              <div style="font-size:13.5px; font-weight:600; margin-top:4px; color:var(--amber);">ออกเสียง ≈ ${item.thai}</div>
+              <div style="font-size:13px; color:var(--ink-muted); margin-top:2px;">
+                ${formatTonePinyinHTML(item.speakPinyin, app.state.settings.toneColors)} · ${item.speakMeaning}
+              </div>
+              <div style="font-size:13.5px; font-weight:600; margin-top:3px; color:var(--amber);">ออกเสียง ≈ ${item.thai}</div>
               <div class="cue-line">${item.tip}</div>
             </div>
           `).join('')}
@@ -534,7 +537,7 @@ function renderFinalsTab(body, container, app) {
     const qs = [
       { speakText: '旅游', prompt: 'ฟังคำว่า "ท่องเที่ยว" (lǚyóu) เสียงสระพยางค์แรกคือเสียงใด?', answer: 'ü (ปากจู๋พูด อี)', choices: ['ü (ปากจู๋พูด อี)', 'u (อู ธรรมดา)', 'i (อี ธรรมดา)', 'e (เออ)'], explain: '旅游 (lǚyóu) ใช้เสียง ü ห่อปากจู๋แล้วเปล่งเสียง อี' },
       { speakText: '帮忙', prompt: 'ฟังคำว่า "ช่วยเหลือ" (bāngmáng) ลงท้ายด้วยตัวสะกดอะไร?', answer: 'ang (สะกด ง ก้องจมูก)', choices: ['ang (สะกด ง ก้องจมูก)', 'an (สะกด น)', 'en (เอิน)', 'ao (เอา)'], explain: '帮忙 (bāngmáng) ลงท้ายด้วย ang ทั้งสองพยางค์' },
-      { speakText: '可以', prompt: 'ฟังคำว่า "ได้/สามารถ" (kěyǐ) พยางค์แรกสระ e ออกเสียงคล้ายอะไร?', answer: 'เออ (ไม่ใช่ เอ)', choices: ['เออ (ไม่ใช่ เอ)', 'เอ ตรงๆ', 'อา', 'โอ'], explain: 'สระ e เดี่ยวในพินอินออกเสียง "เออ" เสมอ (เข๋ออี่)' },
+      { speakText: '哥哥', prompt: 'ฟังคำว่า "พี่ชาย" (gēge) สระ e เดี่ยวในพินอินออกเสียงคล้ายอะไร?', answer: 'เออ (ไม่ใช่ เอ)', choices: ['เออ (ไม่ใช่ เอ)', 'เอ ตรงๆ', 'อา', 'โอ'], explain: 'สระ e เดี่ยวในพินอินออกเสียง "เออ" เสมอ เช่น 哥哥 = เกอ-เกอะ' },
       { speakText: '学习', prompt: 'เห็นพินอิน "xué" ทำไมเขียนเป็น u แต่ต้องออกเสียง ü?', answer: 'หลัง j/q/x/y ตัดจุดสองจุดของ ü ออก', choices: ['หลัง j/q/x/y ตัดจุดสองจุดของ ü ออก', 'เพราะเป็นคำยืมภาษาอังกฤษ', 'ออกเสียง อู ปกติ', 'เป็นเสียงเบา'], explain: 'j/q/x ไม่เคยผสมกับ u ธรรมดา เห็น ju/qu/xu คือเสียง ü เสมอ!' },
     ];
     stepQuiz = { stepId: 'finals', title: 'แบบทดสอบขั้นที่ 3: สระและกฎพินอิน', questions: qs, index: 0, score: 0, answered: null, finished: false, passScore: 3 };

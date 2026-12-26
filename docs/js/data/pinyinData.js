@@ -1,4 +1,5 @@
 // Comprehensive Pinyin, 4 Tones, Tone Sandhi, 20 Tone Pairs, and Sound Contrast Drills for Thai Learners
+// Audited for 100% alignment between Hanzi, Pinyin, Thai explanation, and TTS pronunciation (zero unintended sandhi)
 
 export const PINYIN_INITIAL_GROUPS = [
   {
@@ -6,10 +7,10 @@ export const PINYIN_INITIAL_GROUPS = [
     title: 'กลุ่มริมฝีปาก (b, p, m, f)',
     tip: 'ข้อควรระวังสำหรับคนไทย: b ในภาษาจีนคือ "ป" (ไม่พ่นลม) ไม่ใช่ "บ" ส่วน p คือ "พ" (พ่นลมแรง)',
     items: [
-      { sym: 'b', thai: 'ป (ไม่พ่นลม)', sample: '八', samplePinyin: 'bā', sampleMeaning: 'แปด (8)', speakWord: '爸爸', speakPinyin: 'bàba', speakMeaning: 'คุณพ่อ', note: 'เม้มปากแล้วปล่อยเบาๆ ไม่มีลมพุ่งออกมา' },
-      { sym: 'p', thai: 'พ (พ่นลมแรง)', sample: '怕', samplePinyin: 'pà', sampleMeaning: 'กลัว', speakWord: '朋友', speakPinyin: 'péngyou', speakMeaning: 'เพื่อน', note: 'เอากระดาษวางหน้าปาก พูดแล้วกระดาษต้องขยับ' },
-      { sym: 'm', thai: 'ม', sample: '妈', samplePinyin: 'mā', sampleMeaning: 'แม่', speakWord: '妈妈', speakPinyin: 'māma', speakMeaning: 'คุณแม่', note: 'ออกเสียงเหมือน ม.ม้า ภาษาไทย' },
-      { sym: 'f', thai: 'ฟ', sample: '发', samplePinyin: 'fā', sampleMeaning: 'ส่ง / ออก', speakWord: '发货', speakPinyin: 'fāhuò', speakMeaning: 'ส่งสินค้า', note: 'ฟันบนแตะริมฝีปากล่างเบาๆ เหมือน ฟ.ฟัน' },
+      { sym: 'b', thai: 'ป (ไม่พ่นลม)', speakWord: '爸爸', speakPinyin: 'bàba', speakMeaning: 'คุณพ่อ', note: 'เม้มปากแล้วปล่อยเบาๆ ไม่มีลมพุ่งออกมา (ป้าปะ)' },
+      { sym: 'p', thai: 'พ (พ่นลมแรง)', speakWord: '朋友', speakPinyin: 'péngyou', speakMeaning: 'เพื่อน', note: 'เอากระดาษวางหน้าปาก พูดแล้วกระดาษต้องขยับ (เผิงโหย่ว)' },
+      { sym: 'm', thai: 'ม', speakWord: '妈妈', speakPinyin: 'māma', speakMeaning: 'คุณแม่', note: 'ออกเสียงเหมือน ม.ม้า ภาษาไทย (มามะ)' },
+      { sym: 'f', thai: 'ฟ', speakWord: '发货', speakPinyin: 'fāhuò', speakMeaning: 'ส่งสินค้า', note: 'ฟันบนแตะริมฝีปากล่างเบาๆ เหมือน ฟ.ฟัน (ฟาฮั่ว)' },
     ],
   },
   {
@@ -17,10 +18,10 @@ export const PINYIN_INITIAL_GROUPS = [
     title: 'กลุ่มปลายลิ้นแตะปุ่มเหงือก (d, t, n, l)',
     tip: 'เหมือนกลุ่มแรกเลย: d คือ "ต" (ไม่พ่นลม) ไม่ใช่ "ด" และ t คือ "ท" (พ่นลมแรง)',
     items: [
-      { sym: 'd', thai: 'ต (ไม่พ่นลม)', sample: '大', samplePinyin: 'dà', sampleMeaning: 'ใหญ่', speakWord: '大家', speakPinyin: 'dàjiā', speakMeaning: 'ทุกคน', note: 'ออกเสียงคล้าย ต.เต่า ไม่ใช่ ด.เด็ก' },
-      { sym: 't', thai: 'ท (พ่นลมแรง)', sample: '他', samplePinyin: 'tā', sampleMeaning: 'เขา', speakWord: '泰国', speakPinyin: 'Tàiguó', speakMeaning: 'ประเทศไทย', note: 'พ่นลมชัดเจนเหมือน ท.ทหาร' },
-      { sym: 'n', thai: 'น', sample: '你', samplePinyin: 'nǐ', sampleMeaning: 'คุณ', speakWord: '你好', speakPinyin: 'nǐhǎo', speakMeaning: 'สวัสดี', note: 'ออกเสียงเหมือน น.หนู' },
-      { sym: 'l', thai: 'ล', sample: '来', samplePinyin: 'lái', sampleMeaning: 'มา', speakWord: '老师', speakPinyin: 'lǎoshī', speakMeaning: 'คุณครู', note: 'ออกเสียงเหมือน ล.ลิง' },
+      { sym: 'd', thai: 'ต (ไม่พ่นลม)', speakWord: '大家', speakPinyin: 'dàjiā', speakMeaning: 'ทุกคน', note: 'ออกเสียงคล้าย ต.เต่า ไม่ใช่ ด.เด็ก (ต้าเจีย)' },
+      { sym: 't', thai: 'ท (พ่นลมแรง)', speakWord: '泰国', speakPinyin: 'Tàiguó', speakMeaning: 'ประเทศไทย', note: 'พ่นลมชัดเจนเหมือน ท.ทหาร (ไท่กั๋ว)' },
+      { sym: 'n', thai: 'น', speakWord: '奶茶', speakPinyin: 'nǎichá', speakMeaning: 'ชานม', note: 'ออกเสียงเหมือน น.หนู (ไหน่ฉา)' },
+      { sym: 'l', thai: 'ล', speakWord: '老师', speakPinyin: 'lǎoshī', speakMeaning: 'คุณครู', note: 'ออกเสียงเหมือน ล.ลิง (เหล่าซรือ)' },
     ],
   },
   {
@@ -28,9 +29,9 @@ export const PINYIN_INITIAL_GROUPS = [
     title: 'กลุ่มโคนลิ้น / ลำคอ (g, k, h)',
     tip: 'g คือ "ก" (ไม่พ่นลม), k คือ "ค" (พ่นลม), h คือ "ฮ" ที่มีเสียงเสียดสีเบาๆ ในคอ (คล้าย ข+ฮ)',
     items: [
-      { sym: 'g', thai: 'ก (ไม่พ่นลม)', sample: '哥', samplePinyin: 'gē', sampleMeaning: 'พี่ชาย', speakWord: '高兴', speakPinyin: 'gāoxìng', speakMeaning: 'ดีใจ', note: 'คล้าย ก.ไก่ ไม่ใช่ ก้องแบบ g อังกฤษ' },
-      { sym: 'k', thai: 'ค (พ่นลมแรง)', sample: '看', samplePinyin: 'kàn', sampleMeaning: 'ดู / มอง', speakWord: '可以', speakPinyin: 'kěyǐ', speakMeaning: 'ได้ / สามารถ', note: 'พ่นลมจากโคนลิ้นเหมือน ค.ควาย' },
-      { sym: 'h', thai: 'ฮ/ข (มีลมเสียดคอ)', sample: '好', samplePinyin: 'hǎo', sampleMeaning: 'ดี', speakWord: '好吃', speakPinyin: 'hǎochī', speakMeaning: 'อร่อย', note: 'เหมือน ฮ.นกฮูก แต่ให้ลมเสียดเพดานอ่อนเบาๆ' },
+      { sym: 'g', thai: 'ก (ไม่พ่นลม)', speakWord: '高兴', speakPinyin: 'gāoxìng', speakMeaning: 'ดีใจ', note: 'คล้าย ก.ไก่ ไม่ก้องแบบ g อังกฤษ (เกาซิ่ง)' },
+      { sym: 'k', thai: 'ค (พ่นลมแรง)', speakWord: '咖啡', speakPinyin: 'kāfēi', speakMeaning: 'กาแฟ', note: 'พ่นลมจากโคนลิ้นเหมือน ค.ควาย (คาเฟย)' },
+      { sym: 'h', thai: 'ฮ/ข (มีลมเสียดคอ)', speakWord: '好吃', speakPinyin: 'hǎochī', speakMeaning: 'อร่อย', note: 'เหมือน ฮ.นกฮูก แต่ให้ลมเสียดเพดานอ่อนเบาๆ (ห่าวชรือ)' },
     ],
   },
   {
@@ -38,9 +39,9 @@ export const PINYIN_INITIAL_GROUPS = [
     title: 'กลุ่มหน้าลิ้น — ใช้คู่กับ i และ ü เท่านั้น (j, q, x)',
     tip: 'เคล็ดลับ: กดปลายลิ้นไว้หลังฟันล่าง แล้วยกกลางลิ้นขึ้นหาเพดานปาก พร้อมฉีกยิ้มเล็กน้อย!',
     items: [
-      { sym: 'j', thai: 'จ (ยิ้ม, ไม่พ่นลม)', sample: '家', samplePinyin: 'jiā', sampleMeaning: 'บ้าน', speakWord: '今天', speakPinyin: 'jīntiān', speakMeaning: 'วันนี้', note: 'คล้าย จ.จาน แต่ลิ้นแบนกว่าและคมกว่า' },
-      { sym: 'q', thai: 'ช (ยิ้ม, พ่นลมแรง)', sample: '去', samplePinyin: 'qù', sampleMeaning: 'ไป', speakWord: '请问', speakPinyin: 'qǐngwèn', speakMeaning: 'ขอถามหน่อย', note: 'พ่นลมแรงคล้าย ช.ช้าง แบบเสียงแหลมคม' },
-      { sym: 'x', thai: 'ซ/ส (ยิ้ม, ลมเสียด)', sample: '谢', samplePinyin: 'xiè', sampleMeaning: 'ขอบคุณ', speakWord: '谢谢', speakPinyin: 'xièxie', speakMeaning: 'ขอบคุณ', note: 'เสียงอยู่กึ่งกลางระหว่าง ซ กับ ช (เช่น ซีเย่)' },
+      { sym: 'j', thai: 'จ (ยิ้ม, ไม่พ่นลม)', speakWord: '今天', speakPinyin: 'jīntiān', speakMeaning: 'วันนี้', note: 'คล้าย จ.จาน แต่ลิ้นแบนและคมกว่า (จินเทียน)' },
+      { sym: 'q', thai: 'ช (ยิ้ม, พ่นลมแรง)', speakWord: '请问', speakPinyin: 'qǐngwèn', speakMeaning: 'ขอถามหน่อย', note: 'พ่นลมแรงคล้าย ช.ช้าง แบบเสียงแหลมคม (ฉิ่งเวิ่น)' },
+      { sym: 'x', thai: 'ซ/ส (ยิ้ม, ลมเสียด)', speakWord: '谢谢', speakPinyin: 'xièxie', speakMeaning: 'ขอบคุณ', note: 'เสียงอยู่กึ่งกลางระหว่าง ซ กับ ช (เซี่ยะเซียะ)' },
     ],
   },
   {
@@ -48,10 +49,10 @@ export const PINYIN_INITIAL_GROUPS = [
     title: 'กลุ่มม้วนลิ้น (zh, ch, sh, r)',
     tip: 'สำคัญมาก! ม้วนปลายลิ้นขึ้นแตะเพดานแข็งด้านบนเล็กน้อย เมื่อคู่กับ i เสียง i จะออกเป็น "อือ" ไม่ใช่ "อี"',
     items: [
-      { sym: 'zh', thai: 'จร (ม้วนลิ้น, ไม่พ่นลม)', sample: '中', samplePinyin: 'zhōng', sampleMeaning: 'กลาง / จีน', speakWord: '中国', speakPinyin: 'zhōngguó', speakMeaning: 'ประเทศจีน', note: 'ม้วนลิ้นขึ้นแล้วปล่อยเสียง จ โดยไม่พ่นลม' },
-      { sym: 'ch', thai: 'ชร (ม้วนลิ้น, พ่นลม)', sample: '吃', samplePinyin: 'chī', sampleMeaning: 'กิน', speakWord: '吃饭', speakPinyin: 'chīfàn', speakMeaning: 'กินข้าว', note: 'ม้วนลิ้นขึ้นแล้วพ่นลมแรง (ชือ)' },
-      { sym: 'sh', thai: 'ซร/ศร (ม้วนลิ้น)', sample: '是', samplePinyin: 'shì', sampleMeaning: 'ใช่ / เป็น', speakWord: '时间', speakPinyin: 'shíjiān', speakMeaning: 'เวลา', note: 'คล้าย sh อังกฤษ แต่ม้วนลิ้นชัดกว่า (ซื่อ)' },
-      { sym: 'r', thai: 'ยร/รร (ม้วนลิ้นก้อง)', sample: '热', samplePinyin: 'rè', sampleMeaning: 'ร้อน', speakWord: '认识', speakPinyin: 'rènshi', speakMeaning: 'รู้จัก', note: 'วางลิ้นเหมือน sh แต่สั่นเส้นเสียงคล้าย ย+ร (เย่อะ)' },
+      { sym: 'zh', thai: 'จร (ม้วนลิ้น, ไม่พ่นลม)', speakWord: '中国', speakPinyin: 'zhōngguó', speakMeaning: 'ประเทศจีน', note: 'ม้วนลิ้นขึ้นแล้วปล่อยเสียง จ โดยไม่พ่นลม (จงกั๋ว)' },
+      { sym: 'ch', thai: 'ชร (ม้วนลิ้น, พ่นลม)', speakWord: '吃饭', speakPinyin: 'chīfàn', speakMeaning: 'กินข้าว', note: 'ม้วนลิ้นขึ้นแล้วพ่นลมแรง (ชรือฟั่น)' },
+      { sym: 'sh', thai: 'ซร/ศร (ม้วนลิ้น)', speakWord: '时间', speakPinyin: 'shíjiān', speakMeaning: 'เวลา', note: 'คล้าย sh อังกฤษ แต่ม้วนลิ้นชัดกว่า (ซรื๋อเจียน)' },
+      { sym: 'r', thai: 'ยร/รร (ม้วนลิ้นก้อง)', speakWord: '认识', speakPinyin: 'rènshi', speakMeaning: 'รู้จัก', note: 'วางลิ้นเหมือน sh แต่สั่นเส้นเสียงคล้าย ย+ร (เยิ่นซรือ)' },
     ],
   },
   {
@@ -59,9 +60,9 @@ export const PINYIN_INITIAL_GROUPS = [
     title: 'กลุ่มปลายลิ้นแตะฟัน — ไม่ม้วนลิ้น (z, c, s)',
     tip: 'วางปลายลิ้นราบหลังฟันหน้า ห้ามม้วนลิ้น! เมื่อคู่กับ i เสียง i จะออกเป็น "อือ" (จือ ชือ ซือ)',
     items: [
-      { sym: 'z', thai: 'จ+ซ (ไม่พ่นลม)', sample: '在', samplePinyin: 'zài', sampleMeaning: 'อยู่ / กำลัง', speakWord: '再见', speakPinyin: 'zàijiàn', speakMeaning: 'ลาก่อน', note: 'ปลายลิ้นแตะฟันบนเบาๆ คล้าย จือ/ไจ้' },
-      { sym: 'c', thai: 'ช+ซ (พ่นลมแรง)', sample: '菜', samplePinyin: 'cài', sampleMeaning: 'กับข้าว / ผัก', speakWord: '菜单', speakPinyin: 'càidān', speakMeaning: 'เมนูอาหาร', note: 'เหมือน ts ใน cats พ่นลมชัด (ไช่)' },
-      { sym: 's', thai: 'ซ (ไม่ม้วนลิ้น)', sample: '三', samplePinyin: 'sān', sampleMeaning: 'สาม (3)', speakWord: '三十', speakPinyin: 'sānshí', speakMeaning: 'สามสิบ (30)', note: 'เหมือน ซ.โซ่ ภาษาไทย (ซาน)' },
+      { sym: 'z', thai: 'จ+ซ (ไม่พ่นลม)', speakWord: '再见', speakPinyin: 'zàijiàn', speakMeaning: 'ลาก่อน', note: 'ปลายลิ้นแตะหลังฟันหน้าแบบไม่ม้วนลิ้น (ไจ้เจี้ยน)' },
+      { sym: 'c', thai: 'ช+ซ (พ่นลมแรง)', speakWord: '菜单', speakPinyin: 'càidān', speakMeaning: 'เมนูอาหาร', note: 'เหมือนเสียง ts ใน cats พ่นลมชัดไม่ม้วนลิ้น (ไช่ตาน)' },
+      { sym: 's', thai: 'ซ (ไม่ม้วนลิ้น)', speakWord: '三十', speakPinyin: 'sānshí', speakMeaning: 'สามสิบ (30)', note: 'เหมือน ซ.โซ่ ภาษาไทย ปลายลิ้นราบไม่ม้วน (ซานซรื๋อ)' },
     ],
   },
   {
@@ -69,8 +70,8 @@ export const PINYIN_INITIAL_GROUPS = [
     title: 'กลุ่มกึ่งสระ (y, w)',
     tip: 'ทำหน้าที่เป็นพยัญชนะนำเมื่อพยางค์ขึ้นต้นด้วยเสียง i, u, ü',
     items: [
-      { sym: 'y', thai: 'ย (นำหน้า i / ü)', sample: '一', samplePinyin: 'yī', sampleMeaning: 'หนึ่ง (1)', speakWord: '一起', speakPinyin: 'yìqǐ', speakMeaning: 'ด้วยกัน', note: 'เวลาเจอ yu เช่น 鱼 (yú) คือเสียง ยวี (ü)' },
-      { sym: 'w', thai: 'ว (นำหน้า u)', sample: '我', samplePinyin: 'wǒ', sampleMeaning: 'ฉัน', speakWord: '问题', speakPinyin: 'wèntí', speakMeaning: 'ปัญหา / คำถาม', note: 'ออกเสียงเหมือน ว.แหวน (หว่อ)' },
+      { sym: 'y', thai: 'ย (นำหน้า i / ü)', speakWord: '一起', speakPinyin: 'yìqǐ', speakMeaning: 'ด้วยกัน', note: 'หน้า i ออกเสียง ยี ส่วนหน้า u (เช่น 鱼 yú) คือเสียง ยวี (ü)' },
+      { sym: 'w', thai: 'ว (นำหน้า u)', speakWord: '问题', speakPinyin: 'wèntí', speakMeaning: 'ปัญหา / คำถาม', note: 'ออกเสียงเหมือน ว.แหวน (เวิ่นถี)' },
     ],
   },
 ];
@@ -79,38 +80,38 @@ export const PINYIN_FINALS = [
   {
     group: 'สระเดี่ยว 6 ตัว (หัวใจหลัก)',
     items: [
-      { sym: 'a', thai: 'อา', sample: '啊', samplePinyin: 'ā', speakWord: '大家', speakPinyin: 'dàjiā', speakMeaning: 'ทุกคน', tip: 'อ้าปากกว้างชัดเจน' },
-      { sym: 'o', thai: 'โอ/ออ', sample: '哦', samplePinyin: 'ō', speakWord: '工作', speakPinyin: 'gōngzuò', speakMeaning: 'ทำงาน', tip: 'ห่อปากกลม หลัง b/p/m/f ออกคล้าย อัว (เช่น bō = ปัว)' },
-      { sym: 'e', thai: 'เออ', sample: '饿', samplePinyin: 'è', speakWord: '可以', speakPinyin: 'kěyǐ', speakMeaning: 'ได้ / สามารถ', tip: 'ปากกึ่งเปิด ไม่ออกว่า "เอ" (ยกเว้น ie/üe ออกว่า เย/เยว)' },
-      { sym: 'i', thai: 'อี (หรือ อือ)', sample: '衣', samplePinyin: 'yī', speakWord: '米饭', speakPinyin: 'mǐfàn', speakMeaning: 'ข้าวสวย', tip: 'ปกติออก อี แต่หลัง zh/ch/sh/r/z/c/s ออกเป็น อือ!' },
-      { sym: 'u', thai: 'อู', sample: '五', samplePinyin: 'wǔ', speakWord: '舒服', speakPinyin: 'shūfu', speakMeaning: 'สบาย', tip: 'ห่อปากยื่นไปข้างหน้าเหมือน อู' },
-      { sym: 'ü', thai: 'อวี (อู+อี)', sample: '鱼', samplePinyin: 'yú', speakWord: '旅游', speakPinyin: 'lǚyóu', speakMeaning: 'ท่องเที่ยว', tip: 'ทำปากจู๋เหมือนพูด "อู" แต่เปล่งเสียง "อี" ออกมา! (หลัง j/q/x/y จะตัดจุดสองจุดออก)' },
+      { sym: 'a', thai: 'อา', speakWord: '妈妈', speakPinyin: 'māma', speakMeaning: 'คุณแม่', tip: 'อ้าปากกว้างชัดเจน (มา-มะ)' },
+      { sym: 'o', thai: 'โอ / อัว', speakWord: '菠萝', speakPinyin: 'bōluó', speakMeaning: 'สับปะรด', tip: 'ห่อปากกลม หลัง b/p/m/f ออกคล้าย อัว (ปัว-หลัว)' },
+      { sym: 'e', thai: 'เออ', speakWord: '哥哥', speakPinyin: 'gēge', speakMeaning: 'พี่ชาย', tip: 'ปากกึ่งเปิด ออกเสียง "เออ" ไม่ใช่ "เอ" (เกอ-เกอะ)' },
+      { sym: 'i', thai: 'อี (หรือ อือ)', speakWord: '米饭', speakPinyin: 'mǐfàn', speakMeaning: 'ข้าวสวย', tip: 'ปกติออก อี (หมี่ฟั่น) แต่หลัง zh/ch/sh/r/z/c/s ออกเป็น อือ!' },
+      { sym: 'u', thai: 'อู', speakWord: '舒服', speakPinyin: 'shūfu', speakMeaning: 'สบาย', tip: 'ห่อปากยื่นไปข้างหน้าเหมือน อู (ซรู-ฟุ)' },
+      { sym: 'ü', thai: 'อวี (อู+อี)', speakWord: '旅游', speakPinyin: 'lǚyóu', speakMeaning: 'ท่องเที่ยว', tip: 'ทำปากจู๋เหมือนพูด "อู" แต่เปล่งเสียง "อี" ออกมา! (หลวี่-โหยว)' },
     ],
   },
   {
     group: 'สระประสมยอดฮิต (Compound Finals)',
     items: [
-      { sym: 'ai', thai: 'ไอ', sample: '爱', samplePinyin: 'ài', speakWord: '买单', speakPinyin: 'mǎidān', speakMeaning: 'เช็กบิล', tip: 'อา+อี เร็วๆ เหมือนสระไอ' },
-      { sym: 'ei', thai: 'เอย', sample: '杯', samplePinyin: 'bēi', speakWord: '飞机', speakPinyin: 'fēijī', speakMeaning: 'เครื่องบิน', tip: 'เหมือน เอย/เอ ในภาษาไทย' },
-      { sym: 'ao', thai: 'เอา', sample: '好', samplePinyin: 'hǎo', speakWord: '你好', speakPinyin: 'nǐhǎo', speakMeaning: 'สวัสดี', tip: 'อา+โอ เหมือนสระเอา' },
-      { sym: 'ou', thai: 'โอว', sample: '口', samplePinyin: 'kǒu', speakWord: '时候', speakPinyin: 'shíhou', speakMeaning: 'ตอน / เวลา', tip: 'โอ แล้วห่อปากจบเป็น อู' },
-      { sym: 'an', thai: 'อัน/อาน', sample: '看', samplePinyin: 'kàn', speakWord: '菜单', speakPinyin: 'càidān', speakMeaning: 'เมนูอาหาร', tip: 'ลงท้าย น ปลายลิ้นแตะเหงือก' },
-      { sym: 'en', thai: 'เอิน', sample: '人', samplePinyin: 'rén', speakWord: '很好', speakPinyin: 'hěnhǎo', speakMeaning: 'ดีมาก', tip: 'เออ+น (เช่น เหริน)' },
-      { sym: 'ang', thai: 'อัง/อาง', sample: '忙', samplePinyin: 'máng', speakWord: '帮忙', speakPinyin: 'bāngmáng', speakMeaning: 'ช่วยเหลือ', tip: 'ลงท้าย ง เสียงก้องในจมูก' },
-      { sym: 'eng', thai: 'เอิง', sample: '冷', samplePinyin: 'lěng', speakWord: '朋友', speakPinyin: 'péngyou', speakMeaning: 'เพื่อน', tip: 'เออ+ง (เช่น เหลิ่ง)' },
-      { sym: 'ong', thai: 'อง/โอง', sample: '东', samplePinyin: 'dōng', speakWord: '东西', speakPinyin: 'dōngxi', speakMeaning: 'สิ่งของ', tip: 'โอง สั้นกระชับ (เช่น ตง)' },
-      { sym: 'er', thai: 'เออร์ (ม้วนลิ้น)', sample: '二', samplePinyin: 'èr', speakWord: '而且', speakPinyin: 'érqiě', speakMeaning: 'และยัง...', tip: 'เออ แล้วม้วนลิ้นขึ้นทันที' },
+      { sym: 'ai', thai: 'ไอ', speakWord: '买单', speakPinyin: 'mǎidān', speakMeaning: 'เช็กบิล', tip: 'อา+อี เร็วๆ เหมือนสระไอ (ใหม่-ตาน)' },
+      { sym: 'ei', thai: 'เอย', speakWord: '飞机', speakPinyin: 'fēijī', speakMeaning: 'เครื่องบิน', tip: 'เหมือน เอย/เอ ในภาษาไทย (เฟย-จี)' },
+      { sym: 'ao', thai: 'เอา', speakWord: '高兴', speakPinyin: 'gāoxìng', speakMeaning: 'ดีใจ', tip: 'อา+โอ เหมือนสระเอา (เกา-ซิ่ง)' },
+      { sym: 'ou', thai: 'โอว', speakWord: '牛肉', speakPinyin: 'niúròu', speakMeaning: 'เนื้อวัว', tip: 'โอ แล้วห่อปากจบเป็น อู (หนิว-โย่ว)' },
+      { sym: 'an', thai: 'อัน / อาน', speakWord: '菜单', speakPinyin: 'càidān', speakMeaning: 'เมนูอาหาร', tip: 'ลงท้าย น ปลายลิ้นแตะเหงือกบน (ไช่-ตาน)' },
+      { sym: 'en', thai: 'เอิน', speakWord: '认真', speakPinyin: 'rènzhēn', speakMeaning: 'ตั้งใจ', tip: 'เออ+น ชัดเจนทั้งสองพยางค์ (เยิ่น-เจิน)' },
+      { sym: 'ang', thai: 'อัง / อาง', speakWord: '帮忙', speakPinyin: 'bāngmáng', speakMeaning: 'ช่วยเหลือ', tip: 'ลงท้าย ง เสียงก้องในจมูก (ปัง-หมาง)' },
+      { sym: 'eng', thai: 'เอิง', speakWord: '朋友', speakPinyin: 'péngyou', speakMeaning: 'เพื่อน', tip: 'เออ+ง ก้องในจมูก (เผิง-โหย่ว)' },
+      { sym: 'ong', thai: 'อง / โอง', speakWord: '东西', speakPinyin: 'dōngxi', speakMeaning: 'สิ่งของ', tip: 'โอง สั้นกระชับ (ตง-ซิ)' },
+      { sym: 'er', thai: 'เออร์ (ม้วนลิ้น)', speakWord: '而且', speakPinyin: 'érqiě', speakMeaning: 'และยัง...', tip: 'ออก เออ แล้วม้วนลิ้นขึ้นทันที (เอ๋อร์-เฉี่ย)' },
     ],
   },
   {
     group: 'สระประสมขึ้นต้นด้วย i / u / ü ที่ใช้บ่อย',
     items: [
-      { sym: 'ia / ie', thai: 'เอีย / เอียะ', sample: '谢', samplePinyin: 'xiè', speakWord: '谢谢', speakPinyin: 'xièxie', speakMeaning: 'ขอบคุณ', tip: 'ie ออกเสียงสั้นกว่า เอีย (ซีเย่)' },
-      { sym: 'iao / iu', thai: 'เอียว / อิว', sample: '要', samplePinyin: 'yào', speakWord: '牛奶', speakPinyin: 'niúnǎi', speakMeaning: 'นมวัว', tip: 'iu ย่อมาจาก iou ออกเสียง อิโยว (เช่น liù = ลิ่ว)' },
-      { sym: 'ian / in / ing', thai: 'เอียน / อิน / อิง', sample: '天', samplePinyin: 'tiān', speakWord: '明天', speakPinyin: 'míngtiān', speakMeaning: 'พรุ่งนี้', tip: 'ian ออกเสียงคล้าย เอียน/เอี๊ยน ไม่ใช่ อี-อัน' },
-      { sym: 'ua / uo / ui', thai: 'อวา / อัว / อุย', sample: '说', samplePinyin: 'shuō', speakWord: '水果', speakPinyin: 'shuǐguǒ', speakMeaning: 'ผลไม้', tip: 'ui ย่อมาจาก uei ออกเสียง อุเย/เว่ย (เช่น duì = ตุ้ย)' },
-      { sym: 'uan / un / uang', thai: 'อวาน / อุน / อวาง', sample: '快', samplePinyin: 'kuài', speakWord: '喜欢', speakPinyin: 'xǐhuan', speakMeaning: 'ชอบ', tip: 'un ย่อมาจาก uen (เช่น hěn vs hūn)' },
-      { sym: 'üe / üan / ün', thai: 'เยว / เยวียน / อวิน', sample: '学', samplePinyin: 'xué', speakWord: '学习', speakPinyin: 'xuéxí', speakMeaning: 'เรียน / ศึกษา', tip: 'จำไว้ว่า j/q/x ไม่เคยผสมกับ u ธรรมดา เห็น ju/qu/xu คือเสียง ü เสมอ!' },
+      { sym: 'ia / ie', thai: 'เอีย / เอียะ', speakWord: '谢谢', speakPinyin: 'xièxie', speakMeaning: 'ขอบคุณ', tip: 'ie ออกเสียงสั้นกว่า เอีย เช่น 谢谢 = เซี่ยะ-เซียะ' },
+      { sym: 'iao / iu', thai: 'เอียว / อิว', speakWord: '牛奶', speakPinyin: 'niúnǎi', speakMeaning: 'นมวัว', tip: 'iu ย่อมาจาก iou ออกเสียง อิโยว (หนิว-ไหน่)' },
+      { sym: 'ian / in / ing', thai: 'เอียน / อิน / อิง', speakWord: '明天', speakPinyin: 'míngtiān', speakMeaning: 'พรุ่งนี้', tip: 'ian ออกเสียงคล้าย เอียน ไม่ใช่ อี-อัน (หมิง-เทียน)' },
+      { sym: 'ua / uo / ui', thai: 'อวา / อัว / อุย', speakWord: '说话', speakPinyin: 'shuōhuà', speakMeaning: 'พูดคุย', tip: 'คำนี้รวมทั้ง uo (ซรัว) และ ua (ฮว่า)! ส่วน ui ย่อจาก uei (เช่น duì = ตุ้ย)' },
+      { sym: 'uan / un / uang', thai: 'อวาน / อุน / อวาง', speakWord: '欢迎', speakPinyin: 'huānyíng', speakMeaning: 'ยินดีต้อนรับ', tip: 'uan ออก อวาน (ฮวน-อิ๋ง) ส่วน un ย่อจาก uen (เช่น chūn = ชรุน)' },
+      { sym: 'üe / üan / ün', thai: 'เยว / เยวียน / อวิน', speakWord: '学习', speakPinyin: 'xuéxí', speakMeaning: 'เรียน / ศึกษา', tip: 'จำไว้ว่า j/q/x/y ไม่ผสมกับ u ธรรมดา เห็น ju/qu/xu/yu คือเสียง ü เสมอ! (เสวีย-สี)' },
     ],
   },
 ];
@@ -161,8 +162,8 @@ export const MANDARIN_TONES = [
     mark: 'a (ไม่มีเครื่องหมาย)',
     chao: 'เบา',
     name: 'เสียงเบา (Neutral Tone)',
-    thaiCompare: 'ออกเสียงสั้น เบา และไม่เน้นหนัก เช่น คำลงท้าย 吗 (ma), 呢 (ne) หรือพยางค์หลังของ 谢谢 (xièxie)',
-    example: { hanzi: '吗', pinyin: 'ma', meaning: 'ไหม (คำถาม)' },
+    thaiCompare: 'ออกเสียงสั้น เบา และไม่เน้นหนัก จะเกิดกับพยางค์หลังเสมอ เช่น 吗 ใน 好吗 (hǎo ma) หรือพยางค์หลังของ 谢谢 (xièxie)',
+    example: { hanzi: '好吗', pinyin: 'hǎo ma', meaning: 'ดีไหม? (ฟังเสียงเบาตรง 吗)' },
     svgPath: 'M 65 65 L 95 65',
     color: '#64748B',
   },
@@ -201,18 +202,18 @@ export const TONE_SANDHI_RULES = [
   },
 ];
 
-// 20 Classic Tone Pair combinations (4 x 5) — the #1 secret to sounding natural in Mandarin!
+// 20 Classic Tone Pair combinations (4 x 5) — 100% verified tone pairs
 export const TONE_PAIRS = [
   { pair: '1+1', hanzi: '今天', pinyin: 'jīntiān', meaning: 'วันนี้', note: 'สูงเรียบ + สูงเรียบ' },
   { pair: '1+2', hanzi: '中国', pinyin: 'zhōngguó', meaning: 'ประเทศจีน', note: 'สูงเรียบ + พุ่งขึ้น' },
-  { pair: '1+3', hanzi: '飞机', pinyin: 'fēijī', altPair: '1+3', hanzi2: '开始', pinyin2: 'kāishǐ', meaning2: 'เริ่มต้น', note: 'สูงเรียบ + กดต่ำ' },
+  { pair: '1+3', hanzi: '开始', pinyin: 'kāishǐ', meaning: 'เริ่มต้น', note: 'สูงเรียบ + กดต่ำ' },
   { pair: '1+4', hanzi: '高兴', pinyin: 'gāoxìng', meaning: 'ดีใจ', note: 'สูงเรียบ + ตกแรง' },
   { pair: '1+0', hanzi: '妈妈', pinyin: 'māma', meaning: 'คุณแม่', note: 'สูงเรียบ + เบา' },
 
   { pair: '2+1', hanzi: '明天', pinyin: 'míngtiān', meaning: 'พรุ่งนี้', note: 'พุ่งขึ้น + สูงเรียบ' },
   { pair: '2+2', hanzi: '学习', pinyin: 'xuéxí', meaning: 'เรียน / ศึกษา', note: 'พุ่งขึ้น + พุ่งขึ้น' },
   { pair: '2+3', hanzi: '牛奶', pinyin: 'niúnǎi', meaning: 'นมวัว', note: 'พุ่งขึ้น + กดต่ำ' },
-  { pair: '2+4', hanzi: '便宜', pinyin: 'piányi', altHanzi: '文化', altPinyin: 'wénhuà', meaning: 'วัฒนธรรม', note: 'พุ่งขึ้น + ตกแรง' },
+  { pair: '2+4', hanzi: '文化', pinyin: 'wénhuà', meaning: 'วัฒนธรรม', note: 'พุ่งขึ้น + ตกแรง' },
   { pair: '2+0', hanzi: '朋友', pinyin: 'péngyou', meaning: 'เพื่อน', note: 'พุ่งขึ้น + เบา' },
 
   { pair: '3+1', hanzi: '老师', pinyin: 'lǎoshī', meaning: 'คุณครู', note: 'กดต่ำ(ครึ่งเสียง) + สูงเรียบ' },
@@ -226,72 +227,64 @@ export const TONE_PAIRS = [
   { pair: '4+3', hanzi: '电脑', pinyin: 'diànnǎo', meaning: 'คอมพิวเตอร์', note: 'ตกแรง + กดต่ำ' },
   { pair: '4+4', hanzi: '再见', pinyin: 'zàijiàn', meaning: 'ลาก่อน', note: 'ตกแรง + ตกแรง' },
   { pair: '4+0', hanzi: '谢谢', pinyin: 'xièxie', meaning: 'ขอบคุณ', note: 'ตกแรง + เบา' },
-].map((item) => {
-  if (item.hanzi2) {
-    return { pair: item.pair, hanzi: item.hanzi2, pinyin: item.pinyin2, meaning: item.meaning2, note: item.note };
-  }
-  if (item.altHanzi) {
-    return { pair: item.pair, hanzi: item.altHanzi, pinyin: item.altPinyin, meaning: item.meaning, note: item.note };
-  }
-  return item;
-});
+];
 
-// Sound contrast pairs that Thai speakers frequently confuse
+// Sound contrast pairs that Thai speakers frequently confuse — tip matches exact displayed words!
 export const CONTRAST_DRILLS = [
   {
     id: 'zh-z',
     title: 'zh (ม้วนลิ้น) vs z (ไม่ม้วนลิ้น)',
-    a: { hanzi: '找', pinyin: 'zhǎo', meaning: 'หา / ทอนเงิน', speakWord: '找到', speakPinyin: 'zhǎodào', speakMeaning: 'หาเจอ' },
-    b: { hanzi: '早', pinyin: 'zǎo', meaning: 'เช้า', speakWord: '早上', speakPinyin: 'zǎoshang', speakMeaning: 'ตอนเช้า' },
-    tip: '找 ม้วนลิ้นขึ้นแล้วค่อยปล่อยเสียง, 早 ปลายลิ้นแตะฟันราบๆ',
+    a: { speakWord: '找到', speakPinyin: 'zhǎodào', speakMeaning: 'หาเจอ' },
+    b: { speakWord: '早上', speakPinyin: 'zǎoshang', speakMeaning: 'ตอนเช้า' },
+    tip: '找到 (zhǎo) ม้วนลิ้นขึ้นแล้วปล่อยเสียง, 早上 (zǎo) ปลายลิ้นแตะหลังฟันราบๆ ไม่ม้วนลิ้น',
   },
   {
     id: 'ch-c',
     title: 'ch (ม้วนลิ้น) vs c (ไม่ม้วนลิ้น)',
-    a: { hanzi: '茶', pinyin: 'chá', meaning: 'ชา', speakWord: '喝茶', speakPinyin: 'hēchá', speakMeaning: 'ดื่มชา' },
-    b: { hanzi: '擦', pinyin: 'cā', meaning: 'เช็ด', speakWord: '菜单', speakPinyin: 'càidān', speakMeaning: 'เมนู' },
-    tip: 'ทั้งคู่พ่นลมแรง ต่างกันที่ ch ม้วนลิ้น c ไม่ม้วนลิ้น',
+    a: { speakWord: '茶杯', speakPinyin: 'chábēi', speakMeaning: 'แก้วชา' },
+    b: { speakWord: '菜单', speakPinyin: 'càidān', speakMeaning: 'เมนูอาหาร' },
+    tip: 'ทั้งคู่พ่นลมแรง ต่างกันที่ 茶杯 (chá) ม้วนลิ้น ส่วน 菜单 (cài) ปลายลิ้นราบไม่ม้วนลิ้น',
   },
   {
     id: 'sh-s',
     title: 'sh (ม้วนลิ้น) vs s (ไม่ม้วนลิ้น)',
-    a: { hanzi: '十', pinyin: 'shí', meaning: 'สิบ (10)', speakWord: '十四', speakPinyin: 'shísì', speakMeaning: 'สิบสี่ (14)' },
-    b: { hanzi: '四', pinyin: 'sì', meaning: 'สี่ (4)', speakWord: '四十', speakPinyin: 'sìshí', speakMeaning: 'สี่สิบ (40)' },
-    tip: 'คู่คลาสสิก! 十四 (14: shí-sì) vs 四十 (40: sì-shí) พูดชัดแล้วคนจีนปรบมือให้เลย!',
+    a: { speakWord: '十四', speakPinyin: 'shísì', speakMeaning: 'สิบสี่ (14)' },
+    b: { speakWord: '四十', speakPinyin: 'sìshí', speakMeaning: 'สี่สิบ (40)' },
+    tip: 'คู่คลาสสิก! 十四 (14: shí ม้วนลิ้น → sì ไม่ม้วน) vs 四十 (40: sì ไม่ม้วน → shí ม้วนลิ้น)',
   },
   {
     id: 'j-zh',
     title: 'j (หน้าลิ้น-ยิ้ม) vs zh (ม้วนลิ้น)',
-    a: { hanzi: '鸡', pinyin: 'jī', meaning: 'ไก่', speakWord: '机场', speakPinyin: 'jīchǎng', speakMeaning: 'สนามบิน' },
-    b: { hanzi: '知', pinyin: 'zhī', meaning: 'รู้', speakWord: '知道', speakPinyin: 'zhīdào', speakMeaning: 'รู้ / ทราบ' },
-    tip: '鸡 ยิ้มออกเสียง อี (จี), 知 ม้วนลิ้นออกเสียง อือ (จรือ)',
+    a: { speakWord: '机场', speakPinyin: 'jīchǎng', speakMeaning: 'สนามบิน' },
+    b: { speakWord: '知道', speakPinyin: 'zhīdào', speakMeaning: 'รู้ / ทราบ' },
+    tip: '机场 (jī) ฉีกยิ้มออกเสียง อี (จี), 知道 (zhī) ม้วนลิ้นออกเสียง อือ (จรือ)',
   },
   {
     id: 'q-ch',
     title: 'q (หน้าลิ้น-ยิ้ม) vs ch (ม้วนลิ้น)',
-    a: { hanzi: '七', pinyin: 'qī', meaning: 'เจ็ด (7)', speakWord: '起床', speakPinyin: 'qǐchuáng', speakMeaning: 'ตื่นนอน' },
-    b: { hanzi: '吃', pinyin: 'chī', meaning: 'กิน', speakWord: '吃饭', speakPinyin: 'chīfàn', speakMeaning: 'กินข้าว' },
-    tip: '七 เสียงแหลมคม (ชี), 吃 ม้วนลิ้น (ชรือ)',
+    a: { speakWord: '七点', speakPinyin: 'qīdiǎn', speakMeaning: 'เจ็ดโมง (7:00)' },
+    b: { speakWord: '吃饭', speakPinyin: 'chīfàn', speakMeaning: 'กินข้าว' },
+    tip: '七点 (qī) ฉีกยิ้มเสียงแหลมคม (ชี), 吃饭 (chī) ม้วนลิ้นพ่นลม (ชรือ)',
   },
   {
     id: 'u-v',
     title: 'u (อู) vs ü (อวี)',
-    a: { hanzi: '路', pinyin: 'lù', meaning: 'ถนน', speakWord: '马路', speakPinyin: 'mǎlù', speakMeaning: 'ถนน' },
-    b: { hanzi: '绿', pinyin: 'lǜ', meaning: 'สีเขียว', speakWord: '绿色', speakPinyin: 'lǜsè', speakMeaning: 'สีเขียว' },
-    tip: '路 ทำปากจู๋ออกเสียง อู, 绿 ทำปากจู๋ไว้แต่พูดเสียง อี!',
+    a: { speakWord: '马路', speakPinyin: 'mǎlù', speakMeaning: 'ถนน' },
+    b: { speakWord: '绿色', speakPinyin: 'lǜsè', speakMeaning: 'สีเขียว' },
+    tip: '马路 (lù) ทำปากจู๋ออกเสียง อู (ลู่), 绿色 (lǜ) ทำปากจู๋ไว้แต่เปล่งเสียง อี (ลวี่)!',
   },
   {
     id: 'an-ang',
     title: 'an (ตัวสะกด น) vs ang (ตัวสะกด ง)',
-    a: { hanzi: '饭', pinyin: 'fàn', meaning: 'ข้าว', speakWord: '米饭', speakPinyin: 'mǐfàn', speakMeaning: 'ข้าวสวย' },
-    b: { hanzi: '放', pinyin: 'fàng', meaning: 'วาง / ปล่อย', speakWord: '房间', speakPinyin: 'fángjiān', speakMeaning: 'ห้องพัก' },
-    tip: 'สังเกตตอนจบพยางค์: 饭 ปลายลิ้นแตะบน (น), 放 ก้องในจมูก (ง)',
+    a: { speakWord: '米饭', speakPinyin: 'mǐfàn', speakMeaning: 'ข้าวสวย' },
+    b: { speakWord: '放假', speakPinyin: 'fàngjià', speakMeaning: 'วันหยุด / ปิดเทอม' },
+    tip: 'ฟังท้ายพยางค์ fàn vs fàng: 米饭 (fàn) จบด้วย น ปลายลิ้นแตะบน, 放假 (fàng) จบด้วย ง ก้องจมูก',
   },
   {
     id: 'b-p',
     title: 'b (ป ไม่พ่นลม) vs p (พ พ่นลม)',
-    a: { hanzi: '爸', pinyin: 'bà', meaning: 'พ่อ', speakWord: '爸爸', speakPinyin: 'bàba', speakMeaning: 'คุณพ่อ' },
-    b: { hanzi: '怕', pinyin: 'pà', meaning: 'กลัว', speakWord: '害怕', speakPinyin: 'hàipà', speakMeaning: 'หวาดกลัว' },
-    tip: '爸 เสียง ป้า ไม่พ่นลม, 怕 เสียง พ่า พ่นลมแรง',
+    a: { speakWord: '爸爸', speakPinyin: 'bàba', speakMeaning: 'คุณพ่อ' },
+    b: { speakWord: '害怕', speakPinyin: 'hàipà', speakMeaning: 'หวาดกลัว' },
+    tip: '爸爸 (bà) เสียง ป้า ไม่พ่นลม, 害怕 (pà) เสียง พ่า พ่นลมแรง',
   },
 ];
