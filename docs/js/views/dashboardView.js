@@ -73,9 +73,9 @@ export function renderDashboardView(container, app) {
       <div class="card-soft">
         <strong style="font-size:14.5px;">เส้นทางการเรียนของคุณ (3 ขั้นง่ายๆ):</strong>
         <ol style="margin:8px 0 0; padding-left:20px; font-size:13.5px; color:var(--ink-muted);">
-          <li style="margin-bottom:4px;"><strong>ด่าน 0 (5 ขั้น):</strong> ปูเสียงวรรณยุกต์ พยัญชนะ สระ และคู่เสียงให้เป๊ะ</li>
-          <li style="margin-bottom:4px;"><strong>บทเรียน 20 บท (4 หมวด):</strong> เรียนเป็นบทสนทนาจริง พร้อมด่านเรียงประโยคและฝึกพูด</li>
-          <li><strong>ทบทวน SRS วันละ 5 นาที:</strong> ระบบจำระยะยาวดึงคำที่กำลังจะลืมกลับมาทวนให้อัตโนมัติ</li>
+          <li style="margin-bottom:4px;"><strong>ด่าน 0 Bootcamp (5 ขั้น):</strong> ปูเสียงวรรณยุกต์ พยัญชนะ 23 ตัว สระ 22 กลุ่ม เครื่องผสมเสียง และวลียาว</li>
+          <li style="margin-bottom:4px;"><strong>บทเรียน 40 บท (4 หมวด · 330+ ศัพท์):</strong> ตั้งแต่เอาตัวรอดจนถึงคุยคล่องระดับ HSK 2–3 พร้อมด่านทดสอบทุกบท</li>
+          <li><strong>เรื่องสั้นฝึกฟัง 8 เรื่อง + โต้ตอบสด 6 สถานการณ์ + SRS:</strong> ฝึกฟังเรื่องยาวและคิดตอบนอกสคริปต์ทุกวัน</li>
         </ol>
       </div>
     `;
@@ -113,7 +113,7 @@ export function renderDashboardView(container, app) {
     <div class="hero-banner">
       <div>
         <span class="pill pill-amber" style="margin-bottom:8px;">
-          ${shouldSuggestStage0 ? `ด่าน 0 · ผ่านแล้ว ${stage0Done}/5 ขั้น` : `ก้าวต่อไป · บทที่ ${nextLesson.order}/20`}
+          ${shouldSuggestStage0 ? `ด่าน 0 · ผ่านแล้ว ${stage0Done}/5 ขั้น` : `ก้าวต่อไป · บทที่ ${nextLesson.order}/${ALL_LESSONS.length}`}
         </span>
         <h2>${shouldSuggestStage0 ? 'ฝึกต่อที่ด่าน 0: พินอินและวรรณยุกต์' : `${nextLesson.order}. ${nextLesson.title}`}</h2>
         <p>${shouldSuggestStage0 ? 'ผ่านด่านฝึกพูดและทดสอบเสียงให้ครบ 5 ขั้น แล้วลุยบทสนทนาจริงได้คล่องขึ้นมาก' : nextLesson.subtitle}</p>
@@ -221,7 +221,10 @@ export function renderDashboardView(container, app) {
               </div>
             `;
           }).join('')}
-          <button class="btn btn-soft" style="width:100%; margin-top:4px;" data-go="curriculum">ดูบทเรียนทั้งหมด 20 บท →</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+            <button class="btn btn-soft" style="flex:1;" data-go="curriculum">ดูครบ ${ALL_LESSONS.length} บท →</button>
+            <button class="btn btn-outline" style="flex:1;" data-go="immersion">🎧 เรื่องสั้น & โต้ตอบสด</button>
+          </div>
         </div>
       </div>
     </div>

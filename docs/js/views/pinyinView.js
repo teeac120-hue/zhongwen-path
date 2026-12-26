@@ -7,6 +7,9 @@ import {
   TONE_SANDHI_RULES,
   TONE_PAIRS,
   CONTRAST_DRILLS,
+  TONE_QUIZ_BANK,
+  SYLLABLE_COMBO_GROUPS,
+  TONE_FLOW_PHRASES,
 } from '../data/pinyinData.js';
 import { formatTonePinyinHTML, scoreChineseSpeech } from '../engine/srs.js';
 import { playToneContour, playFeedbackChime } from '../engine/toneAudio.js';
@@ -30,6 +33,7 @@ let pitchProgress = 0;
 
 let selectedInitial = PINYIN_INITIAL_GROUPS[0].items[0];
 let selectedFinal = PINYIN_FINALS[0].items[0];
+let selectedComboIdx = 0;
 let dockListening = false;
 let dockRecording = false;
 let dockResult = null;
@@ -300,8 +304,8 @@ function renderTonesTab(body, container, app) {
     ${renderNextStepBanner(
       'tones',
       done,
-      `พูดตามให้ผ่านกราฟอย่างน้อย 2 เสียง (ตอนนี้ ${spokenOk.length}/4) หรือทำแบบทดสอบฟัง 4 เสียง (กรณีไม่มีไมค์)`,
-      '🎧 ทำควิซฟัง 4 เสียง'
+      `พูดตามให้ผ่านกราฟอย่างน้อย 3 เสียง (ตอนนี้ ${spokenOk.length}/4) หรือทำแบบทดสอบสุ่มฟัง 8 คำ (ผ่าน 6/8 ไม่ซ้ำเดิม)`,
+      '🎧 สอบสุ่มฟังวรรณยุกต์ 8 ข้อ'
     )}
   `;
 
@@ -343,8 +347,8 @@ function renderTonesTab(body, container, app) {
           if (!app.state.progress.tonesSpokenOk.includes(tone)) {
             app.state.progress.tonesSpokenOk.push(tone);
           }
-          if (app.state.progress.tonesSpokenOk.length >= 2) {
-            markStepDone(app, 'tones', '🎉 ยอดเยี่ยม! พูดผ่านวรรณยุกต์แล้ว ปลดล็อกขั้นที่ 2 พยัญชนะ!');
+          if (app.state.progress.tonesSpokenOk.length >= 3) {
+            markStepDone(app, 'tones', '🎉 ยอดเยี่ยม! พูดผ่านวรรณยุกต์ครบ 3 เสียงแล้ว ปลดล็อกขั้นที่ 2 พยัญชนะ!');
           } else {
             saveState(app.state);
           }
@@ -359,16 +363,17 @@ function renderTonesTab(body, container, app) {
   });
 
   body.querySelector('#start-step-checkpoint')?.addEventListener('click', () => {
-    const qs = MANDARIN_TONES.slice(0, 4)
+    const qs = [...TONE_QUIZ_BANK]
       .sort(() => Math.random() - 0.5)
-      .map((t) => ({
-        speakText: t.example.hanzi,
-        prompt: `ฟังเสียงคำนี้ (${t.example.hanzi} · ${t.example.meaning}) แล้วเลือกวรรณยุกต์ที่ได้ยิน`,
-        answer: `เสียงที่ ${t.tone}`,
+      .slice(0, 8)
+      .map((item) => ({
+        speakText: item.hanzi,
+        prompt: `ฟังเสียงคำนี้ (${item.hanzi} · ${item.meaning}) แล้วเลือกวรรณยุกต์ที่ได้ยิน`,
+        answer: `เสียงที่ ${item.tone}`,
         choices: ['เสียงที่ 1', 'เสียงที่ 2', 'เสียงที่ 3', 'เสียงที่ 4'],
-        explain: `${t.example.hanzi} (${t.example.pinyin}) = ${t.name}`,
+        explain: `${item.hanzi} (${item.pinyin}) = เสียงที่ ${item.tone}`,
       }));
-    stepQuiz = { stepId: 'tones', title: 'แบบทดสอบขั้นที่ 1: แยกวรรณยุกต์ 4 เสียง', questions: qs, index: 0, score: 0, answered: null, finished: false, passScore: 3 };
+    stepQuiz = { stepId: 'tones', title: 'Bootcamp ขั้นที่ 1: สุ่มแยกวรรณยุกต์ 8 คำ (ผ่าน 6/8)', questions: qs, index: 0, score: 0, answered: null, finished: false, passScore: 6 };
     renderTonesTab(body, container, app);
     app.speak(qs[0].speakText);
   });
@@ -426,8 +431,8 @@ function renderInitialsTab(body, container, app) {
     ${renderNextStepBanner(
       'initials',
       done,
-      'ฝึกออกเสียงพยัญชนะที่คนไทยออกผิดบ่อย (b/p, d/t, j/q/x, zh/ch/sh) แล้วทำแบบทดสอบ 4 ข้อ (ผ่าน 3/4)',
-      '🎯 ทดสอบผ่านขั้นที่ 2 (4 ข้อ)'
+      'ระบบจะสุ่มโจทย์ 8 ข้อจากพยัญชนะทั้ง 23 ตัวแบบไม่ซ้ำเดิม (เกณฑ์ผ่าน 6/8) เพื่อเช็กว่าหูคุณแยกเสียงพยัญชนะออกจริง',
+      '🎯 สอบสุ่มพยัญชนะ 8 ข้อ (จาก 23 ตัว)'
     )}
   `;
 
@@ -448,13 +453,23 @@ function renderInitialsTab(body, container, app) {
   });
 
   body.querySelector('#start-step-checkpoint')?.addEventListener('click', () => {
-    const qs = [
-      { speakText: '爸爸', prompt: 'ฟังคำนี้แล้วเลือกพยัญชนะต้นที่ได้ยิน ("ป" ไม่พ่นลม หรือ "พ" พ่นลม?)', answer: 'b (ป ไม่พ่นลม)', choices: ['b (ป ไม่พ่นลม)', 'p (พ พ่นลม)', 'd (ต ไม่พ่นลม)', 't (ท พ่นลม)'], explain: '爸爸 (bàba = พ่อ) ใช้ b ออกเสียง "ป" ไม่พ่นลม' },
-      { speakText: '中国', prompt: 'ฟังคำว่า "ประเทศจีน" พยางค์แรกคือเสียงไหน?', answer: 'zh (ม้วนลิ้น)', choices: ['zh (ม้วนลิ้น)', 'z (ไม่ม้วนลิ้น)', 'j (ยิ้ม)', 'ch (พ่นลม)'], explain: '中国 (zhōngguó) ขึ้นต้นด้วย zh ม้วนลิ้นไม่พ่นลม' },
-      { speakText: '谢谢', prompt: 'ฟังคำว่า "ขอบคุณ" ขึ้นต้นด้วยพยัญชนะตัวใด?', answer: 'x (ยิ้ม ซ/ช)', choices: ['x (ยิ้ม ซ/ช)', 'sh (ม้วนลิ้น)', 's (ไม่ม้วนลิ้น)', 'q (พ่นลม)'], explain: '谢谢 (xièxie) ใช้ x ฉีกยิ้มเล็กน้อย' },
-      { speakText: '吃饭', prompt: 'ฟังคำว่า "กินข้าว" พยางค์แรกม้วนลิ้นพ่นลมคือตัวใด?', answer: 'ch (ม้วนลิ้น พ่นลม)', choices: ['ch (ม้วนลิ้น พ่นลม)', 'zh (ม้วนลิ้น ไม่พ่นลม)', 'q (ยิ้ม พ่นลม)', 'c (ไม่ม้วนลิ้น)'], explain: '吃饭 (chīfàn) ใช้ ch ม้วนลิ้นพ่นลมแรง' },
-    ];
-    stepQuiz = { stepId: 'initials', title: 'แบบทดสอบขั้นที่ 2: พยัญชนะสำคัญ', questions: qs, index: 0, score: 0, answered: null, finished: false, passScore: 3 };
+    const picked = [...allInitials].sort(() => Math.random() - 0.5).slice(0, 8);
+    const qs = picked.map((it) => {
+      const distractors = allInitials
+        .filter((x) => x.sym !== it.sym)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .map((x) => `${x.sym} (≈ ${x.thai})`);
+      const ans = `${it.sym} (≈ ${it.thai})`;
+      return {
+        speakText: it.speakWord,
+        prompt: `ฟังคำนี้ ("${it.speakMeaning}") พยางค์แรกขึ้นต้นด้วยพยัญชนะใด?`,
+        answer: ans,
+        choices: [ans, ...distractors].sort(() => Math.random() - 0.5),
+        explain: `${it.speakWord} (${it.speakPinyin}) ขึ้นต้นด้วย ${it.sym} — ${it.note}`,
+      };
+    });
+    stepQuiz = { stepId: 'initials', title: 'Bootcamp ขั้นที่ 2: สุ่มแยกพยัญชนะ 8 ข้อ (ผ่าน 6/8)', questions: qs, index: 0, score: 0, answered: null, finished: false, passScore: 6 };
     renderInitialsTab(body, container, app);
     app.speak(qs[0].speakText);
   });
@@ -509,15 +524,46 @@ function renderFinalsTab(body, container, app) {
       </div>
     `).join('')}
 
+    <div class="card" style="margin-bottom:20px;">
+      <strong style="font-size:16px;">🧪 เครื่องฝึกผสมเสียง พยัญชนะ × สระ × วรรณยุกต์ 4 เสียง</strong>
+      <p style="margin:4px 0 10px; font-size:13.5px; color:var(--ink-muted);">เลือกคู่ผสมด้านล่าง แล้วกดฟังเทียบเสียง 1→2→3→4 ของคำเดียวกันเพื่อฝึกหูและปากให้แม่น!</p>
+      <div class="tabs tabs-scroll" style="margin-bottom:12px; gap:6px;">
+        ${SYLLABLE_COMBO_GROUPS.map((c, idx) => `
+          <button class="tab-btn ${selectedComboIdx === idx ? 'active' : ''}" data-combo-idx="${idx}" style="padding:6px 12px; font-size:13px;">${c.label}</button>
+        `).join('')}
+      </div>
+      <div class="grid-4">
+        ${SYLLABLE_COMBO_GROUPS[selectedComboIdx].tones.map((t) => `
+          <div class="pinyin-tile" data-speak="${t.hanzi}" style="text-align:center;">
+            <span class="pill">เสียง ${t.tone}</span>
+            <div class="hanzi-md" style="margin-top:4px;">${t.hanzi}</div>
+            <div class="tone-${t.tone}" style="font-size:17px;">${t.pinyin}</div>
+            <div style="font-size:12.5px; color:var(--ink-muted);">${t.meaning}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
     ${renderNextStepBanner(
       'finals',
       done,
-      'ฝึกขยับรูปปากออกเสียงสระสำคัญ (e = เออ, ü = อวี, an vs ang) แล้วทำแบบทดสอบ 4 ข้อ (ผ่าน 3/4)',
-      '🎯 ทดสอบผ่านขั้นที่ 3 (4 ข้อ)'
+      'ระบบจะสุ่มโจทย์ 8 ข้อจากสระทั้ง 22 กลุ่มแบบไม่ซ้ำเดิม (เกณฑ์ผ่าน 6/8) เพื่อเช็กว่าคุณจำเสียงสระและกฎพินอินได้แม่น',
+      '🎯 สอบสุ่มสระ 8 ข้อ (จาก 22 กลุ่ม)'
     )}
   `;
 
   bindSpeakingDock(body, container, app, sel.speakWord);
+
+  body.querySelectorAll('[data-combo-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedComboIdx = Number(btn.dataset.comboIdx);
+      renderFinalsTab(body, container, app);
+    });
+  });
+
+  body.querySelectorAll('[data-speak]').forEach((el) => {
+    el.addEventListener('click', () => app.speak(el.dataset.speak));
+  });
 
   const allFinals = PINYIN_FINALS.flatMap((g) => g.items);
   body.querySelectorAll('[data-pick-final]').forEach((tile) => {
@@ -534,13 +580,23 @@ function renderFinalsTab(body, container, app) {
   });
 
   body.querySelector('#start-step-checkpoint')?.addEventListener('click', () => {
-    const qs = [
-      { speakText: '旅游', prompt: 'ฟังคำว่า "ท่องเที่ยว" (lǚyóu) เสียงสระพยางค์แรกคือเสียงใด?', answer: 'ü (ปากจู๋พูด อี)', choices: ['ü (ปากจู๋พูด อี)', 'u (อู ธรรมดา)', 'i (อี ธรรมดา)', 'e (เออ)'], explain: '旅游 (lǚyóu) ใช้เสียง ü ห่อปากจู๋แล้วเปล่งเสียง อี' },
-      { speakText: '帮忙', prompt: 'ฟังคำว่า "ช่วยเหลือ" (bāngmáng) ลงท้ายด้วยตัวสะกดอะไร?', answer: 'ang (สะกด ง ก้องจมูก)', choices: ['ang (สะกด ง ก้องจมูก)', 'an (สะกด น)', 'en (เอิน)', 'ao (เอา)'], explain: '帮忙 (bāngmáng) ลงท้ายด้วย ang ทั้งสองพยางค์' },
-      { speakText: '哥哥', prompt: 'ฟังคำว่า "พี่ชาย" (gēge) สระ e เดี่ยวในพินอินออกเสียงคล้ายอะไร?', answer: 'เออ (ไม่ใช่ เอ)', choices: ['เออ (ไม่ใช่ เอ)', 'เอ ตรงๆ', 'อา', 'โอ'], explain: 'สระ e เดี่ยวในพินอินออกเสียง "เออ" เสมอ เช่น 哥哥 = เกอ-เกอะ' },
-      { speakText: '学习', prompt: 'เห็นพินอิน "xué" ทำไมเขียนเป็น u แต่ต้องออกเสียง ü?', answer: 'หลัง j/q/x/y ตัดจุดสองจุดของ ü ออก', choices: ['หลัง j/q/x/y ตัดจุดสองจุดของ ü ออก', 'เพราะเป็นคำยืมภาษาอังกฤษ', 'ออกเสียง อู ปกติ', 'เป็นเสียงเบา'], explain: 'j/q/x ไม่เคยผสมกับ u ธรรมดา เห็น ju/qu/xu คือเสียง ü เสมอ!' },
-    ];
-    stepQuiz = { stepId: 'finals', title: 'แบบทดสอบขั้นที่ 3: สระและกฎพินอิน', questions: qs, index: 0, score: 0, answered: null, finished: false, passScore: 3 };
+    const picked = [...allFinals].sort(() => Math.random() - 0.5).slice(0, 8);
+    const qs = picked.map((it) => {
+      const distractors = allFinals
+        .filter((x) => x.sym !== it.sym)
+        .sort(() => Math.random() - 0.5)
+        .slice(0, 3)
+        .map((x) => `${x.sym} (≈ ${x.thai})`);
+      const ans = `${it.sym} (≈ ${it.thai})`;
+      return {
+        speakText: it.speakWord,
+        prompt: `ฟังคำว่า "${it.speakMeaning}" (${it.speakWord}) มีสระกลุ่มใดอยู่ในคำนี้?`,
+        answer: ans,
+        choices: [ans, ...distractors].sort(() => Math.random() - 0.5),
+        explain: `${it.speakWord} (${it.speakPinyin}) ฝึกสระ ${it.sym} — ${it.tip}`,
+      };
+    });
+    stepQuiz = { stepId: 'finals', title: 'Bootcamp ขั้นที่ 3: สุ่มแยกสระ 8 ข้อ (ผ่าน 6/8)', questions: qs, index: 0, score: 0, answered: null, finished: false, passScore: 6 };
     renderFinalsTab(body, container, app);
     app.speak(qs[0].speakText);
   });
@@ -763,6 +819,23 @@ function renderTonePairsTab(body, container, app) {
           <div class="pinyin-line">${formatTonePinyinHTML(tp.pinyin, app.state.settings.toneColors)}</div>
           <div style="font-size:13px; margin-top:2px;">${tp.meaning}</div>
           <div class="cue-line">${tp.note}</div>
+        </div>
+      `).join('')}
+    </div>
+
+    <div class="section-title">🗣️ ฝึกออกเสียงชุดคำยาว 3–5 พยางค์ (Tone Flow — กดฟังแล้วพูดตามให้ลื่น!)</div>
+    <div class="grid-2" style="margin-bottom:14px;">
+      ${TONE_FLOW_PHRASES.map((p) => `
+        <div class="card" style="padding:13px 15px; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <strong style="font-size:19px;">${p.hanzi}</strong>
+              <span class="pill">${p.tones}</span>
+            </div>
+            <div class="pinyin-line">${formatTonePinyinHTML(p.pinyin, app.state.settings.toneColors)}</div>
+            <div style="font-size:13px; color:var(--ink-muted);">${p.meaning}</div>
+          </div>
+          <button class="speak-btn" data-speak="${p.hanzi}">🔊 ฟัง</button>
         </div>
       `).join('')}
     </div>

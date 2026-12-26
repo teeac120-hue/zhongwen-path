@@ -24,7 +24,12 @@ import {
   MANDARIN_TONES,
   TONE_PAIRS,
   CONTRAST_DRILLS,
+  TONE_QUIZ_BANK,
+  SYLLABLE_COMBO_GROUPS,
+  TONE_FLOW_PHRASES,
 } from '../docs/js/data/pinyinData.js';
+
+import { MINI_STORIES, LIVE_ROLEPLAYS } from '../docs/js/data/immersionData.js';
 
 import { HANZI_RADICALS } from '../docs/js/data/hanziRadicals.js';
 import { evaluateToneContour } from '../docs/js/engine/pitchDetector.js';
@@ -85,16 +90,22 @@ test('Pinyin utilities normalize tones, detect tones, and score Chinese speech',
   assert.equal(scoreChineseSpeech('谢谢', '再见'), 0);
 });
 
-test('Curriculum contains 20 valid lessons across 4 tracks with intact builders and unique IDs', () => {
+test('Curriculum contains 40 valid lessons across 4 tracks with intact builders and unique IDs', () => {
   assert.equal(TRACKS.length, 4);
-  assert.equal(ALL_LESSONS.length, 20);
+  assert.equal(ALL_LESSONS.length, 40);
 
+  const trackCounts = new Map();
   const seenLessonIds = new Set();
+  const seenOrders = new Set();
   const seenVocabIds = new Set();
 
   for (const lesson of ALL_LESSONS) {
     assert.ok(!seenLessonIds.has(lesson.id), `Duplicate lesson id: ${lesson.id}`);
     seenLessonIds.add(lesson.id);
+
+    assert.ok(!seenOrders.has(lesson.order), `Duplicate lesson order: ${lesson.order}`);
+    seenOrders.add(lesson.order);
+    trackCounts.set(lesson.track, (trackCounts.get(lesson.track) || 0) + 1);
 
     assert.ok(lesson.vocab.length >= 8, `Lesson ${lesson.id} should have >= 8 vocab items`);
     assert.ok(lesson.dialogue.length >= 5, `Lesson ${lesson.id} should have >= 5 dialogue lines`);
@@ -118,6 +129,13 @@ test('Curriculum contains 20 valid lessons across 4 tracks with intact builders 
     for (const id of getLessonItemIds(lesson)) {
       assert.ok(STUDY_ITEM_MAP.has(id), `Missing study item in map: ${id}`);
     }
+  }
+
+  for (const tr of TRACKS) {
+    assert.equal(trackCounts.get(tr.id), 10, `Track ${tr.id} should have 10 lessons`);
+  }
+  for (let o = 1; o <= 40; o++) {
+    assert.ok(seenOrders.has(o), `Missing lesson order ${o}`);
   }
 });
 
@@ -146,6 +164,52 @@ test('Pinyin reference data and Hanzi radicals are complete and linguistically a
     assert.ok(cd.tip.includes(cd.a.speakWord) && cd.tip.includes(cd.b.speakWord), `Tip mismatch in ${cd.id}`);
   }
   assert.equal(HANZI_RADICALS.length, 20);
+
+  // Stage 0 Bootcamp data integrity
+  assert.equal(TONE_QUIZ_BANK.length, 16);
+  for (const item of TONE_QUIZ_BANK) {
+    assert.equal(detectSyllableTone(item.pinyin), item.tone, `Tone bank mismatch for ${item.hanzi}`);
+  }
+  assert.equal(SYLLABLE_COMBO_GROUPS.length, 8);
+  for (const grp of SYLLABLE_COMBO_GROUPS) {
+    assert.equal(grp.tones.length, 4);
+    assert.deepEqual(grp.tones.map((t) => t.tone), [1, 2, 3, 4]);
+    for (const t of grp.tones) {
+      assert.equal(detectSyllableTone(t.pinyin), t.tone, `Combo tone mismatch for ${t.hanzi}`);
+    }
+  }
+  assert.ok(TONE_FLOW_PHRASES.length >= 10);
+});
+
+test('Immersion module contains 8 graded Mini-Stories and 6 multi-turn Live Roleplays', () => {
+  assert.equal(MINI_STORIES.length, 8);
+  const seenStoryIds = new Set();
+  for (const story of MINI_STORIES) {
+    assert.ok(!seenStoryIds.has(story.id), `Duplicate story id: ${story.id}`);
+    seenStoryIds.add(story.id);
+    assert.ok(story.sentences.length >= 6, `Story ${story.id} should have >= 6 sentences`);
+    for (const s of story.sentences) {
+      assert.ok(s.text && s.reading && s.meaning, `Incomplete sentence in ${story.id}`);
+    }
+    assert.equal(story.questions.length, 3, `Story ${story.id} should have 3 questions`);
+    for (const q of story.questions) {
+      assert.ok(q.q && q.choices.length >= 3);
+      assert.ok(q.answer >= 0 && q.answer < q.choices.length, `Invalid answer index in ${story.id}`);
+    }
+  }
+
+  assert.equal(LIVE_ROLEPLAYS.length, 6);
+  const seenRpIds = new Set();
+  for (const rp of LIVE_ROLEPLAYS) {
+    assert.ok(!seenRpIds.has(rp.id), `Duplicate roleplay id: ${rp.id}`);
+    seenRpIds.add(rp.id);
+    assert.ok(rp.turns.length >= 3, `Roleplay ${rp.id} should have >= 3 turns`);
+    for (const t of rp.turns) {
+      assert.ok(t.partnerText && t.partnerPinyin && t.partnerMeaning && t.mission);
+      assert.ok(t.keywords.length >= 2, `Roleplay ${rp.id} turn needs >= 2 keywords`);
+      assert.ok(t.samples.length >= 1, `Roleplay ${rp.id} turn needs >= 1 sample answer`);
+    }
+  }
 });
 
 test('Pitch contour evaluator recognizes all 4 Mandarin tone shapes accurately', () => {

@@ -110,7 +110,7 @@ function renderTrackBrowser(container, app) {
 
   container.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-      <h1 style="margin:0; font-size:21px;">💬 บทเรียน 4 หมวด (20 บท)</h1>
+      <h1 style="margin:0; font-size:21px;">💬 บทเรียน 4 หมวด (${ALL_LESSONS.length} บท)</h1>
       <label class="pill" style="cursor:pointer; display:inline-flex; align-items:center; gap:6px; padding:6px 11px;">
         <input type="checkbox" id="toggle-free-explore-cur" ${app.state.settings.freeExplore ? 'checked' : ''} style="accent-color:var(--primary);" />
         <span>เปิดดูทุกบทอิสระ</span>
@@ -129,7 +129,7 @@ function renderTrackBrowser(container, app) {
     }
 
     <div class="tabs tabs-scroll" style="margin-bottom:16px;">
-      <button class="tab-btn ${selectedTrackId === 'all' ? 'active' : ''}" data-track="all">ทั้งหมด (20)</button>
+      <button class="tab-btn ${selectedTrackId === 'all' ? 'active' : ''}" data-track="all">ทั้งหมด (${ALL_LESSONS.length})</button>
       ${orderedTracks.map((t) => `
         <button class="tab-btn ${selectedTrackId === t.id ? 'active' : ''}" data-track="${t.id}">${t.icon} ${t.shortName} (${t.lessons.length})</button>
       `).join('')}

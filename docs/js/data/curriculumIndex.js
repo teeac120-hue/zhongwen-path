@@ -1,15 +1,19 @@
-// Unified Curriculum Index across all 4 tracks (20 complete lessons)
+// Unified Curriculum Index across all 4 tracks (40 complete lessons: Phase 1 + Phase 2!)
 // Uses universal contentAdapter so views work cleanly across future languages
 import { DAILY_LESSONS } from './curriculumDaily.js';
+import { DAILY_LESSONS_P2 } from './curriculumDaily2.js';
 import { TRAVEL_LESSONS } from './curriculumTravel.js';
+import { TRAVEL_LESSONS_P2 } from './curriculumTravel2.js';
 import { BUSINESS_LESSONS } from './curriculumBusiness.js';
+import { BUSINESS_LESSONS_P2 } from './curriculumBusiness2.js';
 import { CASUAL_LESSONS } from './curriculumCasual.js';
+import { CASUAL_LESSONS_P2 } from './curriculumCasual2.js';
 import { adaptLesson } from '../core/contentAdapter.js';
 
-const ADAPTED_DAILY = DAILY_LESSONS.map(adaptLesson);
-const ADAPTED_TRAVEL = TRAVEL_LESSONS.map(adaptLesson);
-const ADAPTED_BUSINESS = BUSINESS_LESSONS.map(adaptLesson);
-const ADAPTED_CASUAL = CASUAL_LESSONS.map(adaptLesson);
+const ADAPTED_DAILY = [...DAILY_LESSONS, ...DAILY_LESSONS_P2].map(adaptLesson);
+const ADAPTED_TRAVEL = [...TRAVEL_LESSONS, ...TRAVEL_LESSONS_P2].map(adaptLesson);
+const ADAPTED_BUSINESS = [...BUSINESS_LESSONS, ...BUSINESS_LESSONS_P2].map(adaptLesson);
+const ADAPTED_CASUAL = [...CASUAL_LESSONS, ...CASUAL_LESSONS_P2].map(adaptLesson);
 
 export const TRACKS = [
   {
@@ -18,7 +22,7 @@ export const TRACKS = [
     shortName: 'ชีวิตประจำวัน',
     icon: '🍜',
     badge: 'แนะนำเริ่มที่นี่ก่อน',
-    description: 'ทักทาย ตัวเลข สั่งอาหาร ซื้อของ ต่อราคา ถามทาง และกิจวัตรประจำวัน (6 บท)',
+    description: 'ทักทาย ตัวเลข สั่งอาหาร ซื้อของ ถามทาง ครอบครัว อากาศ ซิม/ธนาคาร และเช่าห้อง (10 บท)',
     color: '#C83E2B',
     lessons: ADAPTED_DAILY,
   },
@@ -28,7 +32,7 @@ export const TRACKS = [
     shortName: 'ท่องเที่ยวในจีน',
     icon: '✈️',
     badge: 'ลุยจีนด้วยตัวเอง',
-    description: 'สนามบิน ตม. โรงแรม รถไฟความเร็วสูง ถ่ายรูป หลงทาง และร้านขายยา (5 บท)',
+    description: 'สนามบิน โรงแรม รถไฟความเร็วสูง เลื่อนตั๋ว สั่ง Meituan/Taobao ตลาดกลางคืน จองคิว และของหาย (10 บท)',
     color: '#1F7A5C',
     lessons: ADAPTED_TRAVEL,
   },
@@ -37,8 +41,8 @@ export const TRACKS = [
     name: 'หมวด 3: การทำงานและค้าขาย',
     shortName: 'ทำงาน & ค้าขาย',
     icon: '💼',
-    badge: 'สั่งของ & ติดต่อธุรกิจ',
-    description: 'แลก WeChat ถาม MOQ/ราคาส่ง ต่อรองราคา ขนส่งโกดัง และนัดประชุม (5 บท)',
+    badge: 'สั่งของ & ธุรกิจมือโปร',
+    description: 'แลก WeChat ถาม MOQ ต่อราคา ขนส่ง QC/เคลม มัดจำ OEM ตามงาน และสัมภาษณ์งาน (10 บท)',
     color: '#2C4A7C',
     lessons: ADAPTED_BUSINESS,
   },
@@ -47,8 +51,8 @@ export const TRACKS = [
     name: 'หมวด 4: คุยเล่น แชท & ซีรีส์',
     shortName: 'คุยเล่น & ซีรีส์',
     icon: '💬',
-    badge: 'ภาษาพูดใช้จริง',
-    description: 'ทักเพื่อน แสดงความรู้สึก ศัพท์แชท WeChat/ซีรีส์ และการเชื่อมประโยคยาว (4 บท)',
+    badge: 'สื่อสารคล่องธรรมชาติ',
+    description: 'ทักเพื่อน อารมณ์ แชท WeChat เปรียบเทียบ เล่าเรื่อง ถกความเห็น โซเชียลจีน และสำนวน 4 พยางค์ (10 บท)',
     color: '#7C3AED',
     lessons: ADAPTED_CASUAL,
   },
@@ -59,7 +63,7 @@ export const ALL_LESSONS = [
   ...ADAPTED_TRAVEL,
   ...ADAPTED_BUSINESS,
   ...ADAPTED_CASUAL,
-];
+].sort((a, b) => a.order - b.order);
 
 export function getOrderedTracks(preferredGoal = null) {
   if (!preferredGoal) return TRACKS;

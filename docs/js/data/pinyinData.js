@@ -288,3 +288,121 @@ export const CONTRAST_DRILLS = [
     tip: '爸爸 (bà) เสียง ป้า ไม่พ่นลม, 害怕 (pà) เสียง พ่า พ่นลมแรง',
   },
 ];
+
+// Expanded 16-word bank for randomized Step 1 Tone Listening Quizzes (zero repetition!)
+export const TONE_QUIZ_BANK = [
+  { hanzi: '妈', pinyin: 'mā', tone: 1, meaning: 'แม่' },
+  { hanzi: '八', pinyin: 'bā', tone: 1, meaning: 'แปด (8)' },
+  { hanzi: '书', pinyin: 'shū', tone: 1, meaning: 'หนังสือ' },
+  { hanzi: '吃', pinyin: 'chī', tone: 1, meaning: 'กิน' },
+  { hanzi: '麻', pinyin: 'má', tone: 2, meaning: 'ป่าน / ชา' },
+  { hanzi: '茶', pinyin: 'chá', tone: 2, meaning: 'ชา' },
+  { hanzi: '人', pinyin: 'rén', tone: 2, meaning: 'คน' },
+  { hanzi: '来', pinyin: 'lái', tone: 2, meaning: 'มา' },
+  { hanzi: '马', pinyin: 'mǎ', tone: 3, meaning: 'ม้า' },
+  { hanzi: '水', pinyin: 'shuǐ', tone: 3, meaning: 'น้ำ' },
+  { hanzi: '我', pinyin: 'wǒ', tone: 3, meaning: 'ฉัน' },
+  { hanzi: '好', pinyin: 'hǎo', tone: 3, meaning: 'ดี' },
+  { hanzi: '骂', pinyin: 'mà', tone: 4, meaning: 'ดุ / ด่า' },
+  { hanzi: '大', pinyin: 'dà', tone: 4, meaning: 'ใหญ่' },
+  { hanzi: '去', pinyin: 'qù', tone: 4, meaning: 'ไป' },
+  { hanzi: '热', pinyin: 'rè', tone: 4, meaning: 'ร้อน' },
+];
+
+// Interactive Syllable Combiner sets (Initial x Final -> real 4-tone Mandarin examples!)
+export const SYLLABLE_COMBO_GROUPS = [
+  {
+    combo: 'b + a',
+    label: 'ba (ปา)',
+    tones: [
+      { tone: 1, hanzi: '八', pinyin: 'bā', meaning: 'แปด (8)' },
+      { tone: 2, hanzi: '拔', pinyin: 'bá', meaning: 'ถอน / ดึง' },
+      { tone: 3, hanzi: '把', pinyin: 'bǎ', meaning: 'จับ / คำช่วย 把' },
+      { tone: 4, hanzi: '爸', pinyin: 'bà', meaning: 'พ่อ' },
+    ],
+  },
+  {
+    combo: 'd + a',
+    label: 'da (ตา)',
+    tones: [
+      { tone: 1, hanzi: '搭', pinyin: 'dā', meaning: 'โดยสาร / ต่อ' },
+      { tone: 2, hanzi: '答', pinyin: 'dá', meaning: 'ตอบ' },
+      { tone: 3, hanzi: '打', pinyin: 'dǎ', meaning: 'ตี / โทร / เรียกรถ' },
+      { tone: 4, hanzi: '大', pinyin: 'dà', meaning: 'ใหญ่' },
+    ],
+  },
+  {
+    combo: 'sh + i',
+    label: 'shi (ซรือ — ม้วนลิ้น)',
+    tones: [
+      { tone: 1, hanzi: '师', pinyin: 'shī', meaning: 'ครู / อาจารย์' },
+      { tone: 2, hanzi: '十', pinyin: 'shí', meaning: 'สิบ (10)' },
+      { tone: 3, hanzi: '使', pinyin: 'shǐ', meaning: 'ใช้ / ทำให้' },
+      { tone: 4, hanzi: '是', pinyin: 'shì', meaning: 'ใช่ / เป็น' },
+    ],
+  },
+  {
+    combo: 'zh + i',
+    label: 'zhi (จรือ — ม้วนลิ้น)',
+    tones: [
+      { tone: 1, hanzi: '知', pinyin: 'zhī', meaning: 'รู้' },
+      { tone: 2, hanzi: '直', pinyin: 'zhí', meaning: 'ตรง' },
+      { tone: 3, hanzi: '纸', pinyin: 'zhǐ', meaning: 'กระดาษ' },
+      { tone: 4, hanzi: '治', pinyin: 'zhì', meaning: 'รักษา' },
+    ],
+  },
+  {
+    combo: 'j + i',
+    label: 'ji (จี — ยิ้ม)',
+    tones: [
+      { tone: 1, hanzi: '机', pinyin: 'jī', meaning: 'เครื่องจักร/บิน' },
+      { tone: 2, hanzi: '急', pinyin: 'jí', meaning: 'รีบด่วน' },
+      { tone: 3, hanzi: '几', pinyin: 'jǐ', meaning: 'กี่' },
+      { tone: 4, hanzi: '记', pinyin: 'jì', meaning: 'จำ / จด' },
+    ],
+  },
+  {
+    combo: 'q + i',
+    label: 'qi (ชี — ยิ้มพ่นลม)',
+    tones: [
+      { tone: 1, hanzi: '七', pinyin: 'qī', meaning: 'เจ็ด (7)' },
+      { tone: 2, hanzi: '骑', pinyin: 'qí', meaning: 'ขี่ (รถ/ม้า)' },
+      { tone: 3, hanzi: '起', pinyin: 'qǐ', meaning: 'ลุกขึ้น / เริ่ม' },
+      { tone: 4, hanzi: '气', pinyin: 'qì', meaning: 'อากาศ / โกรธ' },
+    ],
+  },
+  {
+    combo: 'x + i',
+    label: 'xi (ซี — ยิ้ม)',
+    tones: [
+      { tone: 1, hanzi: '西', pinyin: 'xī', meaning: 'ทิศตะวันตก' },
+      { tone: 2, hanzi: '习', pinyin: 'xí', meaning: 'ฝึกฝน' },
+      { tone: 3, hanzi: '洗', pinyin: 'xǐ', meaning: 'ล้าง' },
+      { tone: 4, hanzi: '细', pinyin: 'xì', meaning: 'ละเอียด' },
+    ],
+  },
+  {
+    combo: 'y + u (ü)',
+    label: 'yu (ยวี — ปากจู๋พูดอี)',
+    tones: [
+      { tone: 1, hanzi: '淤', pinyin: 'yū', meaning: 'ตกตะกอน' },
+      { tone: 2, hanzi: '鱼', pinyin: 'yú', meaning: 'ปลา' },
+      { tone: 3, hanzi: '雨', pinyin: 'yǔ', meaning: 'ฝน' },
+      { tone: 4, hanzi: '遇', pinyin: 'yù', meaning: 'พบเจอ' },
+    ],
+  },
+];
+
+// 3-4 Syllable Tone Flow Drills (bridge from 2-syllable words to real spoken fluency!)
+export const TONE_FLOW_PHRASES = [
+  { hanzi: '对不起', pinyin: 'duìbuqǐ', meaning: 'ขอโทษครับ/ค่ะ', tones: '4 + 0 + 3' },
+  { hanzi: '没关系', pinyin: 'méi guānxi', meaning: 'ไม่เป็นไร', tones: '2 + 1 + 0' },
+  { hanzi: '不客气', pinyin: 'bú kèqi', meaning: 'ด้วยความยินดี', tones: '2 + 4 + 0' },
+  { hanzi: '多少钱', pinyin: 'duōshao qián', meaning: 'ราคาเท่าไหร่', tones: '1 + 0 + 2' },
+  { hanzi: '不好意思', pinyin: 'bù hǎoyìsi', meaning: 'ขอโทษนะครับ/รบกวนหน่อย', tones: '4 + 3 + 4 + 0' },
+  { hanzi: '听不懂', pinyin: 'tīng bù dǒng', meaning: 'ฟังไม่เข้าใจ', tones: '1 + 4 + 3' },
+  { hanzi: '请说慢一点', pinyin: 'qǐng shuō màn yìdiǎn', meaning: 'กรุณาพูดช้าลงหน่อย', tones: '3 + 1 + 4 + 4 + 3' },
+  { hanzi: '现在几点了', pinyin: 'xiànzài jǐ diǎn le', meaning: 'ตอนนี้กี่โมงแล้ว', tones: '4 + 4 + 3→2 + 3 + 0' },
+  { hanzi: '我要冰奶茶', pinyin: 'wǒ yào bīng nǎichá', meaning: 'ผมเอาชานมเย็น', tones: '3 + 4 + 1 + 3 + 2' },
+  { hanzi: '非常感谢您', pinyin: 'fēicháng gǎnxiè nín', meaning: 'ขอบคุณคุณมากๆ ครับ', tones: '1 + 2 + 3 + 4 + 2' },
+];

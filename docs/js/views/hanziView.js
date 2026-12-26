@@ -83,7 +83,7 @@ function renderTypingTab(body, app) {
         <span class="pill pill-indigo">พิมพ์ถูกสะสม: ${app.state.progress.typingCorrect || 0} คำ</span>
         <label class="pill" style="cursor:pointer; display:inline-flex; align-items:center; gap:5px;">
           <input type="checkbox" id="toggle-typing-all" ${typingAllLessons ? 'checked' : ''} style="accent-color:var(--primary);" />
-          <span>สุ่มครบ 20 บท</span>
+          <span>สุ่มครบ ${ALL_LESSONS.length} บท</span>
         </label>
       </div>
 

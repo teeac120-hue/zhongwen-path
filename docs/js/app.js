@@ -12,6 +12,7 @@ import { getLanguagePack } from './lang/registry.js';
 import { renderDashboardView } from './views/dashboardView.js';
 import { renderPinyinView, setPinyinTab } from './views/pinyinView.js';
 import { renderCurriculumView, setActiveLesson } from './views/curriculumView.js';
+import { renderImmersionView, setImmersionTab } from './views/immersionView.js';
 import { renderSrsView } from './views/srsView.js';
 import { renderHanziView, setHanziTab } from './views/hanziView.js';
 import { renderGuideView } from './views/guideView.js';
@@ -19,7 +20,8 @@ import { renderGuideView } from './views/guideView.js';
 const ROUTE_TITLES = {
   dashboard: '中文之路 · หน้าหลัก',
   pinyin: 'ด่าน 0 · พินอิน & วรรณยุกต์',
-  curriculum: 'บทเรียน 4 หมวด (20 บท)',
+  curriculum: 'บทเรียน 4 หมวด (40 บท)',
+  immersion: 'เรื่องสั้น & โต้ตอบสด',
   srs: 'ทบทวนจำระยะยาว (SRS)',
   hanzi: 'ตัวอักษร & ฝึกพิมพ์แชท',
   guide: 'แผน 90 วัน & ตั้งค่า',
@@ -72,6 +74,9 @@ const app = {
     } else if (head === 'hanzi') {
       this.route = 'hanzi';
       if (parts[1]) setHanziTab(parts[1]);
+    } else if (head === 'immersion') {
+      this.route = 'immersion';
+      if (parts[1]) setImmersionTab(parts[1]);
     } else if (ROUTE_TITLES[head]) {
       this.route = head;
       if (head === 'curriculum') setActiveLesson(null);
@@ -250,6 +255,7 @@ const app = {
     if (this.route === 'dashboard') renderDashboardView(container, this);
     else if (this.route === 'pinyin') renderPinyinView(container, this);
     else if (this.route === 'curriculum') renderCurriculumView(container, this);
+    else if (this.route === 'immersion') renderImmersionView(container, this);
     else if (this.route === 'srs') renderSrsView(container, this);
     else if (this.route === 'hanzi') renderHanziView(container, this);
     else if (this.route === 'guide') renderGuideView(container, this);
